@@ -6,7 +6,8 @@ const GARMIN_AUTH = "https://connect.garmin.com/oauth2Confirm";
 const GARMIN_TOKEN = "https://connectapi.garmin.com/di-oauth2-service/oauth/token"; // per Garmin OAuth2 PKCE spec
 const GARMIN_API = "https://apis.garmin.com";
 const SESSION_DAYS = 90;
-const APP_VERSION = "web-1";
+const APP_VERSION = "web-2";
+const ctxRef = { ctx: null };
 
 /* ------------------------------------------------------------------ helpers */
 const now = () => Date.now();
@@ -93,6 +94,7 @@ async function authCallback(req, env) {
       .bind(uid, gid, await enc(env, t.access_token), await enc(env, t.refresh_token), exp, rexp, now(), now()).run();
     const session = randomToken(32);
     await env.DB.prepare("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?,?,?,?)").bind(await sha256(session), uid, now(), now() + SESSION_DAYS * 864e5).run();
+    if (!user) ctxRef.ctx?.waitUntil(backfill(env, { id: uid, access_enc: await enc(env, t.access_token), refresh_enc: null, token_expires: exp }).catch((e) => logFault(env, uid, "backfill", "exception", String(e))));
     return Response.redirect(`${u.origin}/#session=${session}${user ? "" : "&new=1"}`, 302);
   } catch (e) {
     await logFault(env, null, "server", e.code || "oauth", String(e.message || e));
@@ -107,6 +109,32 @@ async function garminAccess(env, user) {
   await env.DB.prepare("UPDATE users SET access_enc=?, refresh_enc=?, token_expires=? WHERE id=?")
     .bind(await enc(env, t.access_token), await enc(env, t.refresh_token || refresh), now() + (t.expires_in || 86400) * 1000, user.id).run();
   return t.access_token;
+}
+
+/* ------------------------------------------------------------------ Garmin backfill */
+// Asks Garmin to re-send past summaries to our push endpoint (asynchronous; data arrives over minutes).
+// Each request covers at most 90 days. Results are logged so the owner can see whether the tier allows it.
+const BACKFILL = ["sleeps", "dailies", "hrv", "activities", "activityDetails", "stressDetails", "pulseOx", "respiration", "userMetrics"];
+async function backfill(env, user, days = 60) {
+  const tok = await garminAccess(env, user);
+  if (!tok) return { ok: false, error: "no token" };
+  const end = Math.floor(now() / 1000), out = {};
+  for (const type of BACKFILL) {
+    let start = end - days * 86400, codes = [];
+    while (start < end) {
+      const stop = Math.min(end, start + 89 * 86400);
+      try {
+        const r = await fetch(`${GARMIN_API}/wellness-api/rest/backfill/${type}?summaryStartTimeInSeconds=${start}&summaryEndTimeInSeconds=${stop}`, { headers: { authorization: `Bearer ${tok}` } });
+        codes.push(r.status);
+        if (r.status >= 400 && r.status !== 409) await logFault(env, user.id, "backfill", `backfill_${r.status}`, `${type}: ${(await r.text()).slice(0, 200)}`);
+      } catch (e) { codes.push("err"); }
+      start = stop;
+    }
+    out[type] = codes.join(",");
+  }
+  await env.DB.prepare("INSERT INTO app_state (user_id, key, json, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, key) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at")
+    .bind(user.id, "_backfill", JSON.stringify({ at: now(), days, result: out }), now()).run();
+  return { ok: true, result: out };
 }
 
 /* ------------------------------------------------------------------ Garmin push */
@@ -289,6 +317,7 @@ async function deleteAccount(env, user) {
 /* ------------------------------------------------------------------ router */
 export default {
   async fetch(req, env, ctx) {
+    ctxRef.ctx = ctx;
     const url = new URL(req.url), p = url.pathname, m = req.method;
     try {
       if (p === "/auth/garmin/start") return authStart(req, env);
@@ -304,6 +333,13 @@ export default {
         return json({ faults: r.results || [], users: users?.n ?? 0 });
       }
 
+      if (p === "/api/admin/backfill") { // /api/admin/backfill?key=ADMIN_KEY&user=<id>&days=60  (or user=all)
+        if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
+        const who = url.searchParams.get("user"), days = Math.min(365, +url.searchParams.get("days") || 60);
+        const list = who === "all" ? (await env.DB.prepare("SELECT * FROM users").all()).results : [await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(who).first()].filter(Boolean);
+        const res = {}; for (const u of list) res[u.id] = await backfill(env, u, days).catch((e) => ({ ok: false, error: String(e.message || e) }));
+        return json(res);
+      }
       if (p.startsWith("/api/")) {
         if (p === "/api/fault" && m === "POST") { // anyone (signed in or not) can report a fault
           const user = await userFromRequest(req, env).catch(() => null);
@@ -318,6 +354,7 @@ export default {
           return json({ id: user.id, device: user.device, owner: !!env.OWNER_GARMIN_ID && user.garmin_user_id === env.OWNER_GARMIN_ID, nights: n?.n || 0, lastNight: n?.last || null, createdAt: user.created_at });
         }
         if (p === "/api/me" && m === "DELETE") return deleteAccount(env, user);
+        if (p === "/api/backfill" && m === "POST") return json(await backfill(env, user, 60));
         if (p === "/api/logout" && m === "POST") {
           const tok = (req.headers.get("authorization") || "").slice(7);
           await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256(tok)).run();
