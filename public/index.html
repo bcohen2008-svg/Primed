@@ -199,6 +199,7 @@ button{cursor:pointer}
 .mini b{font:700 34px/1 "Barlow Condensed",sans-serif}
 </style>
 <section data-view="today">
+  <div class="card" id="installCard" hidden style="border-color:var(--st)"><div style="display:flex;gap:12px;align-items:flex-start"><img src="/icon-192.png" alt="" width="44" height="44" style="border-radius:11px;flex:none"><div style="flex:1;min-width:0"><b>Put Primed on your Home Screen</b><div class="small mute" id="installHow" style="margin-top:2px"></div></div><button type="button" id="installX" aria-label="Dismiss" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div><button type="button" class="primary" id="installBtn" hidden style="margin-top:10px">Install Primed</button></div>
   <div class="card call" id="callCard" data-i="readiness">
     <h2>Today's call</h2>
     <div class="gsrc" aria-label="Data source"></div>
@@ -217,7 +218,6 @@ button{cursor:pointer}
       <a class="card mini" href="#sleep"><div><h2 style="margin:0">Tonight · bedtime</h2><span class="small mute" id="bedSub"></span></div><b id="bedTime">--:--</b></a>
     </div>
   </div>
-  <div class="card" id="installCard" hidden style="border-color:var(--st)"><div style="display:flex;gap:12px;align-items:flex-start"><img src="/icon-192.png" alt="" width="44" height="44" style="border-radius:11px;flex:none"><div style="flex:1;min-width:0"><b>Put Primed on your Home Screen</b><div class="small mute" id="installHow" style="margin-top:2px"></div></div><button type="button" id="installX" aria-label="Dismiss" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div><button type="button" class="primary" id="installBtn" hidden style="margin-top:10px">Install Primed</button></div>
   <div class="card" id="rateCard" hidden><h2 data-i="accuracy">How did it go?</h2><div id="rateBody"></div></div>
   <div class="card" id="goalsCard"><h2 data-i="goals">This week's goals</h2><div class="brk" id="goals"></div></div>
   <a class="card mini" href="#age" id="ageCard"><div><h2 style="margin:0">Primed Age</h2><span class="small mute" id="ageSub">Calculating…</span></div><b id="ageNum">--</b></a>
