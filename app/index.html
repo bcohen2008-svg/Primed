@@ -884,6 +884,7 @@ function renderGoals(r){
   const rows=[["Sleep",sl==null?0:sl/P.gSleep,sl==null?"–":`${H(sl)} of ${H(P.gSleep)} avg`,"var(--sl)"],["Training",tr/P.gTrain,`${H(tr)} of ${H(P.gTrain)}`,"var(--st)"],["Strength",P.gStr?st/P.gStr:0,`${Math.round(st)} of ${P.gStr} min`,"var(--g)"]];
   $("goals").innerHTML=rows.map(([n,p,t,c])=>`<div class="brow" style="grid-template-columns:5.5em minmax(0,1fr) auto"><span>${n}</span><div class="meter"><span style="width:${clamp(p*100,0,100)}%;background:${c}"></span></div><span class="small" style="text-align:right;white-space:nowrap">${t}${p>=1?" ✓":""}</span></div>`).join("")+`<div class="small mute">Week started ${new Date(start+"T12:00:00").toLocaleDateString(undefined,{weekday:"long"})}. Set goals in Profile.</div>`;
 }
+let PLSEL=null;   // planner tile the user tapped (null = general explanation)
 function renderPlanner(){
   const r=R;if(!r)return;
   const wakeMin=WAKE!=null?WAKE:(GARMIN_WAKE??r.wakeMed);if(WAKE==null)$("wake").value=clock(wakeMin);
@@ -891,8 +892,15 @@ function renderPlanner(){
   const napTd=napCredit(today),needT=Math.max(SBP.lo-1,Math.min(sleepBase()+Math.max(0,r.todayStrain-50)/60+r.debt,SBP.top+.5)-napTd),hab=habitual(r);
   const real=Math.min(needT,hab+1),hrs={1:needT,.85:real,.7:Math.min(real,SBP.lo)};
   const bed=p=>wakeMin-hrs[p]*60-r.awakeAvg-15;
-  $("planner").innerHTML=[["Full need",1],["Realistic",.85],["Minimum",.7]].map(([n,p])=>`<div style="${+P.sleepMode===p?"border-color:var(--sl);box-shadow:0 0 0 1px var(--sl) inset":"box-shadow:none;border-color:var(--line)"}"><span class="small">${n}${+P.sleepMode===p?" · your goal":""}</span><b>${clock(bed(p))}</b><span class="small mute">${H(hrs[p])}</span></div>`).join("");
+  $("planner").innerHTML=[["Full need",1],["Realistic",.85],["Minimum",.7]].map(([n,p])=>{const goal=+P.sleepMode===p,sel=PLSEL===p;
+    return`<div role="button" tabindex="0" data-pl="${p}" aria-pressed="${sel}" style="cursor:pointer;${sel?"border-color:var(--st);box-shadow:0 0 0 2px var(--st) inset":goal?"border-color:var(--sl);box-shadow:0 0 0 1px var(--sl) inset":"box-shadow:none;border-color:var(--line)"}"><span class="small">${n}${goal?" · your goal":""}</span><b>${clock(bed(p))}</b><span class="small mute">${H(hrs[p])}</span></div>`}).join("");
   $("plannerNote").textContent=`Tonight you need ${H(needT)}: ${H(sleepBase())} base (your age, level, training and own sleep)${r.todayStrain>50?` + ${Math.round(r.todayStrain-50)} min for today's effort`:""}${r.debt>1/12?` + ${Math.round(r.debt*60)} min of sleep debt`:""}${napTd?` − ${Math.round(napTd*60)} min for today's nap${napMin(today)!==Math.round(napTd*60)?` (${Math.round(napMin(today))} min napped)`:""}`:""}. ${real<needT-.05?` You've averaged ${H(hab)} over the last 30 days, so the realistic goal is ${H(real)} tonight (+${Math.round((real-hab)*60)} min); keep adding a little each night until you reach your need.`:""} Bedtimes include your usual ${Math.round(r.awakeAvg)} min awake and 15 min to fall asleep.`;
+  if(PLSEL!=null){const p=PLSEL,parts=`${H(sleepBase())} base${r.todayStrain>50?` + ${Math.round(r.todayStrain-50)} min for today's effort`:""}${r.debt>1/12?` + ${Math.round(r.debt*60)} min of sleep debt`:""}${napTd?` − ${Math.round(napTd*60)} min for today's nap`:""}`;
+    const T={1:`Full need: ${H(hrs[1])}, in bed by ${clock(bed(1))}. Everything your body needs tonight: ${parts}. The base comes from your age, training level, training volume and how long you sleep when nobody wakes you. Sleeping this much lets you recover fully and pay back sleep debt.`,
+      .85:hrs[.85]>=hrs[1]-.05?`Realistic: ${H(hrs[.85])}, in bed by ${clock(bed(.85))}. You've averaged ${H(hab)} over the last 30 days, so your full need is within reach: realistic is the same as full need tonight.`
+        :`Realistic: ${H(hrs[.85])}, in bed by ${clock(bed(.85))}. Your last 30 days average ${H(hab)}, and most people can add only 30–60 min a night, so this is your average + up to 1 h. Hit it a few nights in a row and it steps up toward your full need (${H(hrs[1])}).`,
+      .7:`Minimum: ${H(hrs[.7])}, in bed by ${clock(bed(.7))}. The bottom of the healthy range for your age (${H(SBP.lo)}). Below this, reaction time, recovery and illness resistance drop. Use it only on nights you can't get more: the gap to your need (${H(hrs[1]-hrs[.7])}) adds to sleep debt.`}[p];
+    $("plannerNote").innerHTML=`${esc(T)} Bedtimes include your usual ${Math.round(r.awakeAvg)} min awake and 15 min to fall asleep.${+P.sleepMode===p?` <b style="color:var(--sl)">This is your goal.</b>`:` <button type="button" id="plGoal" style="width:auto;min-height:32px;padding:0 12px;margin-top:6px">Make this my goal</button>`}<div class="small mute" style="margin-top:4px">Tap it again for the general explanation.</div>`}
   const sm=[1,.85,.7].includes(+P.sleepMode)?+P.sleepMode:.85;$("bedTime").textContent=clock(bed(sm));
   const lastNapEnd=Math.max(-1,...napList(today).filter(n=>n.s).map(n=>hhmm(n.s)+(+n.m||0))),bedMin=bed(sm)<0?bed(sm)+1440:bed(sm);
   if(lastNapEnd>=0&&bedMin-lastNapEnd<6*60)$("plannerNote").textContent+=` Your nap ended ${H((bedMin-lastNapEnd)/60)} before this bedtime, so you may not feel sleepy on time. If so, go to bed when you're sleepy and keep your wake time.`;$("bedSub").textContent=`${H(hrs[sm])} of sleep (${sm===1?"full need":sm===.85?"realistic":"minimum"}), waking ${clock(wakeMin)}`;
@@ -1398,6 +1406,10 @@ async function pushTurnOn(msgEl){msgEl.style.color="var(--mute)";msgEl.textConte
   catch(e){msgEl.style.color="var(--bad,#ff6b6b)";msgEl.textContent=(e&&e.message)||"Couldn't turn on notifications.";if(!(e&&["blocked","unsupported"].includes(e.code)))logErr("push_on",e)}
   paintPush()}
 $("pushBtn").addEventListener("click",()=>pushTurnOn($("pushMsg")));
+// Sleep planner tiles: tap for that option's explanation, tap again for the general one.
+const plTap=e=>{const t=e.target.closest("[data-pl]");if(!t)return;const p=+t.dataset.pl;PLSEL=PLSEL===p?null:p;renderPlanner()};
+$("planner").addEventListener("click",plTap);$("planner").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();plTap(e)}});
+$("plannerNote").addEventListener("click",e=>{if(e.target.id!=="plGoal"||PLSEL==null)return;if(PLSEL===DEF.sleepMode)delete OVER.sleepMode;else OVER.sleepMode=PLSEL;recomputeP();paintProfile();if(!DEMO)saveProfile();renderPlanner()});
 // ---- Naps
 let NAPLEN=20;
 function renderNaps(){const box=$("napList");if(!box)return;const rows=[];
