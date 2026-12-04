@@ -519,6 +519,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 </nav>
 
 <script>
+window.PRIMED_BUILD="2b77a5d0fc";
 // Web shim: lets the same Primed app run on its own site. Inside Claude, window.claude already exists and this does nothing.
 (function () {
   if (window.claude) return;
@@ -599,6 +600,18 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
     const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
     if (sub) { await api("/api/push/subscribe", { method: "DELETE", body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {}); await sub.unsubscribe(); }
   }
+  // Updates: if a newer version is live, reload into it (on open, when brought back, every 10 min, and on refresh).
+  async function checkUpdate(force) {
+    try {
+      const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null; if (reg) reg.update().catch(() => {});
+      const v = await fetch("/version.json", { cache: "no-store" }).then((r) => r.json());
+      if (v && v.build && window.PRIMED_BUILD && v.build !== window.PRIMED_BUILD) { location.reload(); return true; }
+    } catch (_) {}
+    if (force) location.reload();
+    return false;
+  }
+  setTimeout(() => checkUpdate(false), 3000); setInterval(() => checkUpdate(false), 10 * 60e3);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(false); });
   // Home-screen app support
   if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
   let deferred = null;
@@ -622,7 +635,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
   claim();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") claim(); });
   addEventListener("focus", claim);
-  Object.assign(web, { pushState, pushOn, pushOff, api, me, signedIn: () => !!tok(), connect, claim, standalone, isIOS, install, canPrompt: () => !!deferred });
+  Object.assign(web, { checkUpdate, pushState, pushOn, pushOff, api, me, signedIn: () => !!tok(), connect, claim, standalone, isIOS, install, canPrompt: () => !!deferred });
   window.PRIMED_WEB = web;
   window.claude = { use: async (n) => { if (n === "downloads") return downloads; if (!tok()) return null; return { mcp, db, user, sample }[n] || null; } };
 })();
@@ -1716,7 +1729,7 @@ $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)
 // (a home-screen app left open overnight would otherwise keep yesterday's date). Inside Claude, refetch the data.
 $("refresh").addEventListener("click",async()=>{const b=$("refresh");if(b.classList.contains("spin"))return;b.classList.add("spin");
   if(DEMO){startDemo();setTimeout(()=>b.classList.remove("spin"),400);return}
-  if(WEB){setTimeout(()=>location.reload(),150);return}
+  if(WEB){setTimeout(()=>WEB.checkUpdate?WEB.checkUpdate(true):location.reload(),150);return}
   try{await load(true);$("fresh").textContent="Updated just now."}finally{b.classList.remove("spin")}});
 // Home-screen app brought back after a while (or on a new day): reload so the newest night and date show up.
 if(WEB){let hid=0;document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){hid=Date.now();return}

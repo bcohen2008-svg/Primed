@@ -1599,7 +1599,7 @@ $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)
 // (a home-screen app left open overnight would otherwise keep yesterday's date). Inside Claude, refetch the data.
 $("refresh").addEventListener("click",async()=>{const b=$("refresh");if(b.classList.contains("spin"))return;b.classList.add("spin");
   if(DEMO){startDemo();setTimeout(()=>b.classList.remove("spin"),400);return}
-  if(WEB){setTimeout(()=>location.reload(),150);return}
+  if(WEB){setTimeout(()=>WEB.checkUpdate?WEB.checkUpdate(true):location.reload(),150);return}
   try{await load(true);$("fresh").textContent="Updated just now."}finally{b.classList.remove("spin")}});
 // Home-screen app brought back after a while (or on a new day): reload so the newest night and date show up.
 if(WEB){let hid=0;document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){hid=Date.now();return}

@@ -78,6 +78,18 @@
     const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
     if (sub) { await api("/api/push/subscribe", { method: "DELETE", body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {}); await sub.unsubscribe(); }
   }
+  // Updates: if a newer version is live, reload into it (on open, when brought back, every 10 min, and on refresh).
+  async function checkUpdate(force) {
+    try {
+      const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null; if (reg) reg.update().catch(() => {});
+      const v = await fetch("/version.json", { cache: "no-store" }).then((r) => r.json());
+      if (v && v.build && window.PRIMED_BUILD && v.build !== window.PRIMED_BUILD) { location.reload(); return true; }
+    } catch (_) {}
+    if (force) location.reload();
+    return false;
+  }
+  setTimeout(() => checkUpdate(false), 3000); setInterval(() => checkUpdate(false), 10 * 60e3);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(false); });
   // Home-screen app support
   if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
   let deferred = null;
@@ -101,7 +113,7 @@
   claim();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") claim(); });
   addEventListener("focus", claim);
-  Object.assign(web, { pushState, pushOn, pushOff, api, me, signedIn: () => !!tok(), connect, claim, standalone, isIOS, install, canPrompt: () => !!deferred });
+  Object.assign(web, { checkUpdate, pushState, pushOn, pushOff, api, me, signedIn: () => !!tok(), connect, claim, standalone, isIOS, install, canPrompt: () => !!deferred });
   window.PRIMED_WEB = web;
   window.claude = { use: async (n) => { if (n === "downloads") return downloads; if (!tok()) return null; return { mcp, db, user, sample }[n] || null; } };
 })();

@@ -4,7 +4,10 @@ src = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "app/index.html").read_
 shim = pathlib.Path("shim.js").read_text()
 src = src.replace('<link rel="artifact-thumbnail" href="thumb.png">\n', '')
 i = src.rfind("<script>")
-out = src[:i] + "<script>\n" + shim + "\n</script>\n" + src[i:]
+import hashlib, json
+BUILD = hashlib.sha1((src + shim).encode()).hexdigest()[:10]
+out = src[:i] + "<script>\nwindow.PRIMED_BUILD=" + json.dumps(BUILD) + ";\n" + shim + "\n</script>\n" + src[i:]
+pathlib.Path("public/version.json").write_text(json.dumps({"build": BUILD}))
 HEAD = """<head>
 <link rel="icon" href="/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
