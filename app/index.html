@@ -425,6 +425,9 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <div class="btnrow"><button type="button" class="danger" id="delYes">Yes, delete everything</button><button type="button" id="delNo">Cancel</button></div></div>
     <div class="small mute" id="dMsg" style="margin-top:8px"></div>
   </div>
+  <div class="card" id="fbCard" hidden><h2>Send feedback</h2><div class="small mute" style="margin-bottom:8px">Something wrong, confusing, or a score that doesn't match how you feel? Tell us. It goes straight to the person who builds Primed.</div>
+    <textarea id="fbText" rows="4" maxlength="1500" placeholder="What happened, or what would make Primed better?" style="width:100%;box-sizing:border-box;background:var(--card2,#111a2e);color:inherit;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;resize:vertical"></textarea>
+    <button type="button" class="primary" id="fbSend" style="width:100%;margin-top:8px">Send</button><div class="small" id="fbMsg" style="margin-top:6px"></div></div>
   <div class="card" id="pushSet" hidden><h2>Morning notification</h2><div class="small mute" id="pushSetTxt" style="margin-bottom:10px"></div><button type="button" id="pushSetBtn" style="width:100%"></button></div>
   <div class="card"><button type="button" id="tourAgain" style="width:100%">Replay the intro</button><button type="button" id="signOut" style="width:100%;margin-top:8px" hidden>Sign out</button></div>
   <div class="card small"><h2>Health and safety</h2><span class="mute">Primed is a training tool, not a medical device. It doesn't diagnose, treat or prevent any condition, and its scores are estimates from wearable data, which can be wrong. If you have chest pain, fainting, unusual shortness of breath, a fever or anything that worries you, stop training and see a doctor. Talk to a doctor before starting hard training if you have a heart condition or other health problem.</span></div>
@@ -1347,6 +1350,15 @@ async function pushTurnOn(msgEl){msgEl.style.color="var(--mute)";msgEl.textConte
   catch(e){msgEl.style.color="var(--bad,#ff6b6b)";msgEl.textContent=(e&&e.message)||"Couldn't turn on notifications.";if(!(e&&["blocked","unsupported"].includes(e.code)))logErr("push_on",e)}
   paintPush()}
 $("pushBtn").addEventListener("click",()=>pushTurnOn($("pushMsg")));
+// Feedback (web version): stored with the fault log, so it reaches the owner's hourly alert.
+if(WEB){$("fbCard").hidden=false;$("fbSend").addEventListener("click",async()=>{const t=$("fbText").value.trim(),m=$("fbMsg");
+  if(t.length<3){m.style.color="var(--mute)";m.textContent="Write a few words first.";return}
+  $("fbSend").disabled=true;m.style.color="var(--mute)";m.textContent="Sending…";
+  const ctx=R?` | readiness ${Math.round(R.score)}, body ${Math.round(R.body)}, base ${R.base} nights`:"";
+  try{await WEB.api("/api/fault",{method:"POST",body:JSON.stringify({where:"feedback",code:"feedback",msg:(t+ctx).slice(0,500),view:CUR,ua:navigator.userAgent,v:APPV})});
+    $("fbText").value="";m.style.color="var(--sl)";m.textContent="Thanks! Sent."}
+  catch(e){m.style.color="var(--bad,#ff6b6b)";m.textContent="Couldn't send. Check your connection and try again."}
+  $("fbSend").disabled=false})}
 $("pushX").addEventListener("click",()=>{LS.set("pushX",1);$("pushCard").hidden=true});
 $("pushSetBtn").addEventListener("click",async e=>{if(e.target.dataset.st==="on"){try{await WEB.pushOff()}catch(_){}paintPush()}else pushTurnOn($("pushSetTxt"))});
 /* ---------- first-run tour ---------- */
