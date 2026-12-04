@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Primed</title>
 <link rel="artifact-thumbnail" href="thumb.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307090c'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2316c47f' stroke-width='6' stroke-dasharray='100 200' transform='rotate(-90 32 32)' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='32' r='13' fill='none' stroke='%238c9bff' stroke-width='6' stroke-dasharray='55 200' transform='rotate(30 32 32)' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%232b8cff'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ff7a45'/%3E%3Cstop offset='1' stop-color='%23ffb84d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ctext x='32' y='46' font-family='Arial,Helvetica,sans-serif' font-weight='900' font-size='40' text-anchor='middle' fill='%230a0f1c'%3EP%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -379,6 +379,11 @@ button{cursor:pointer}
 .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
 .form label{display:grid;gap:6px;font-size:14px;color:var(--mute)}
 .form input,.form select{width:100%;font-weight:500}
+/* iOS draws date fields centred and wider than their box: make them behave like the other fields */
+.form input,.form select{box-sizing:border-box;max-width:100%}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;text-align:left}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left}
+.wakeRow input[type=time]{display:inline-block;width:auto}
 .seg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .seg3 button[aria-pressed=true]{background:var(--st);border-color:var(--st);color:#fff}
 .primary{background:var(--st);border-color:var(--st);color:#1a0d05;width:100%}
@@ -1052,7 +1057,7 @@ async function saveProfile(){const d=udoc("profile");if(DEMO)return;LS.set("prof
   try{await d.set({over:OVER,wake:WAKE});$("pMsg").textContent=Object.keys(OVER).length?"Saved. Your changes override Garmin for: "+Object.keys(OVER).join(", ")+".":"Saved. Using your Garmin values."}
   catch(e){$("pMsg").textContent="Saved on this device (account saving needs edit access to this app)."}}
 function garminTags(){const box=$("gTag");if(!box)return;const used=GKEYS.filter(k=>k in G&&!(k in OVER));
-  box.innerHTML=Object.keys(G).length?`<span class="up">✓ Connected to Garmin.</span> ${used.length?"Using Garmin for: "+used.map(k=>({sex:"sex",kg:"weight",cm:"height",dob:"birthday",ftp:"FTP",maxhr:"max HR",pace:"threshold pace",units:"units",clock:"clock"}[k])).join(", ")+".":"You've overridden every Garmin value."}${Object.keys(OVER).some(k=>GKEYS.includes(k))?` <button type="button" id="resetG" style="min-height:32px;font-size:13px;margin-left:6px">Use Garmin values</button>`:""}`:"Garmin profile not loaded yet. Values below are defaults until it loads."}
+  box.innerHTML=Object.keys(G).length?`<span class="up">✓ Connected to Garmin.</span> ${used.length?"Using Garmin for: "+used.map(k=>({sex:"sex",kg:"weight",cm:"height",dob:"birthday",ftp:"FTP",maxhr:"max HR",pace:"threshold pace",units:"units",clock:"clock"}[k])).join(", ")+".":"You've overridden every Garmin value."}${Object.keys(OVER).some(k=>GKEYS.includes(k))?` <button type="button" id="resetG" style="min-height:32px;font-size:13px;margin-left:6px">Use Garmin values</button>`:""}`:(WEB?"Garmin sends Primed your sleep, heart rate, HRV and activities, but it doesn't share your profile (birthday, weight, FTP, max HR) with apps. Fill these in once below: they set your sleep need, effort and calories.":"Garmin profile not loaded yet. Values below are defaults until it loads.")}
 document.addEventListener("click",e=>{if(e.target&&e.target.id==="resetG"){GKEYS.forEach(k=>delete OVER[k]);recomputeP();paintProfile();rescore();saveProfile()}});
 function applyP(){const a=ageFromDob(P.dob);if(a!=null)P.age=a;if(OVER.gSleep==null)P.gSleep=Math.round(sleepBase()*4)/4;P.sleepMode=+P.sleepMode||.85;setBands()}
 const paceShow=()=>{const s=paceSec();if(!s)return"";const t=IMP()?s*1.609344:s;return`${Math.floor(t/60)}:${String(Math.round(t%60)).padStart(2,"0")}`};
