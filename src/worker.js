@@ -97,7 +97,8 @@ async function authCallback(req, env) {
     // Home-screen apps on iPhone keep separate storage from the browser that finished the Garmin sign-in.
     // The app left a one-time "link" id; it claims this session with it when it comes back to the front.
     if (st.link) await env.DB.prepare("INSERT OR REPLACE INTO link_sessions (link, session, created_at) VALUES (?,?,?)").bind(st.link, session, now()).run();
-    if (!user) ctxRef.ctx?.waitUntil(backfill(env, { id: uid, access_enc: await enc(env, t.access_token), refresh_enc: null, token_expires: exp }).catch((e) => logFault(env, uid, "backfill", "exception", String(e))));
+    // Note: Garmin's Starter tier refuses backfill ("required HISTORICAL_DATA_EXPORT"), so we don't request it
+    // automatically. /api/admin/backfill stays for when the account is upgraded.
     return Response.redirect(`${u.origin}/#session=${session}${user ? "" : "&new=1"}`, 302);
   } catch (e) {
     await logFault(env, null, "server", e.code || "oauth", String(e.message || e));
