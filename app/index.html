@@ -543,7 +543,10 @@ let W={fatigue:0,soreness:0,stress:0,motivation:0}, WH={}, NAPS={}, GNAP={}, ILL
 /* ---------- routing ---------- */
 const VIEWS=["today","sleep","recovery","strain","trends","profile","welcome","week","age","coach"];
 let CUR=null;
-function route(force){const hv=location.hash.slice(1),v=force||(VIEWS.includes(hv)?hv:"today");CUR=v;
+// Leaving a page clears any tapped chart bar, so charts show their averages again when you come back.
+function resetBars(){document.querySelectorAll(".cols.sel").forEach(c=>c.classList.remove("sel"));document.querySelectorAll(".cols span.on").forEach(b=>b.classList.remove("on"));
+  document.querySelectorAll("[data-avg]").forEach(o=>{o.textContent=o.dataset.avg;o.classList.remove("rd")});const t=document.getElementById("sleepColsTxt");if(t)t.textContent="Bar = hours slept, tick = hours needed. Tap a bar for the numbers."}
+function route(force){resetBars();const hv=location.hash.slice(1),v=force||(VIEWS.includes(hv)?hv:"today");CUR=v;
   document.querySelectorAll("[data-view]").forEach(s=>s.hidden=s.dataset.view!==v);
   document.querySelectorAll("#tabbar a,#deskNav a").forEach(a=>a.setAttribute("aria-current",a.getAttribute("href")==="#"+v?"page":"false"));
   if(v==="week")renderWeek();if(v==="age")renderAge();if(v==="coach")coachOpen();window.scrollTo(0,0)}
