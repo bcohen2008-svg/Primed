@@ -1,7 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<link rel="icon" href="/logo.png">
+<link rel="icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0a0f1c">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Primed">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Primed</title>
@@ -42,7 +49,7 @@ button{cursor:pointer}
 <body>
 
 <style>
-.top{position:sticky;top:0;z-index:5;background:rgba(7,9,12,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top{position:sticky;top:0;z-index:5;background:rgba(10,15,28,.85);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
 .top .wrap{display:flex;align-items:center;gap:10px;min-height:58px}
 .logo{display:flex;align-items:center;gap:8px;font:700 22px "Barlow Condensed",sans-serif;letter-spacing:.5px;text-decoration:none;color:var(--ink)}
 .logo i{flex:none;display:block;width:22px;height:22px;border-radius:50%;background:conic-gradient(var(--g) 0 33%,var(--sl) 0 66%,var(--st) 0);box-shadow:0 0 14px rgba(43,140,255,.5)}
@@ -210,6 +217,7 @@ button{cursor:pointer}
       <a class="card mini" href="#sleep"><div><h2 style="margin:0">Tonight · bedtime</h2><span class="small mute" id="bedSub"></span></div><b id="bedTime">--:--</b></a>
     </div>
   </div>
+  <div class="card" id="installCard" hidden style="border-color:var(--st)"><div style="display:flex;gap:12px;align-items:flex-start"><img src="/icon-192.png" alt="" width="44" height="44" style="border-radius:11px;flex:none"><div style="flex:1;min-width:0"><b>Put Primed on your Home Screen</b><div class="small mute" id="installHow" style="margin-top:2px"></div></div><button type="button" id="installX" aria-label="Dismiss" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div><button type="button" class="primary" id="installBtn" hidden style="margin-top:10px">Install Primed</button></div>
   <div class="card" id="rateCard" hidden><h2 data-i="accuracy">How did it go?</h2><div id="rateBody"></div></div>
   <div class="card" id="goalsCard"><h2 data-i="goals">This week's goals</h2><div class="brk" id="goals"></div></div>
   <a class="card mini" href="#age" id="ageCard"><div><h2 style="margin:0">Primed Age</h2><span class="small mute" id="ageSub">Calculating…</span></div><b id="ageNum">--</b></a>
@@ -548,7 +556,14 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
     },
   };
-  Object.assign(web, { api, me, signedIn: () => !!tok() });
+  // Home-screen app support
+  if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+  let deferred = null;
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; window.dispatchEvent(new Event("primed-installable")); });
+  const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const install = async () => { if (!deferred) return false; deferred.prompt(); const r = await deferred.userChoice.catch(() => null); deferred = null; return r && r.outcome === "accepted"; };
+  Object.assign(web, { api, me, signedIn: () => !!tok(), standalone, isIOS, install, canPrompt: () => !!deferred });
   window.PRIMED_WEB = web;
   window.claude = { use: async (n) => { if (n === "downloads") return downloads; if (!tok()) return null; return { mcp, db, user }[n] || null; } };
 })();
@@ -844,7 +859,7 @@ function render(r){
   $("pLoad").textContent=Math.round(r.loadS);$("pTarget").textContent=r.noInt?BANDS[0].tt:B.tt;
   $("gates").innerHTML=r.gates.map(([g,h])=>`<div class="gate ${h?"":"warn"}">${esc(g)}</div>`).join("");
   $("flags").innerHTML=r.flags.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join("");
-  paintWellCard();renderGoals(r);renderSleep(r);renderRecovery(r);renderStrain(r);renderTrends();renderPlan(r);if(CUR==="week")renderWeek();renderAgeCard();if(CUR==="age")renderAge();renderRate();renderAcc();paintSrc();if(!render.toured){render.toured=1;setTimeout(()=>tourOpen(false),600)}if(CUR==="coach"&&!COACH_BUSY)chatPaint();
+  paintWellCard();renderGoals(r);renderSleep(r);renderRecovery(r);renderStrain(r);renderTrends();renderPlan(r);if(CUR==="week")renderWeek();renderAgeCard();if(CUR==="age")renderAge();renderRate();renderAcc();paintSrc();paintInstall();if(!render.toured){render.toured=1;setTimeout(()=>tourOpen(false),600)}if(CUR==="coach"&&!COACH_BUSY)chatPaint();
 }
 // Realistic target: never more than 1 h above your average sleep over the last 30 days, and never more
 // than your full need. People can add 30–60 min a night when they protect time in bed, not 2 h at once.
@@ -1365,6 +1380,13 @@ $("delYes").addEventListener("click",async()=>{
   $("delBox").hidden=true;$("delYes").disabled=false;$("dMsg").textContent=fail?`Deleted ${n} items; ${fail} couldn't be removed. Try again.`:"Deleted. Settings are back to your Garmin values. Opening Primed again will start fresh history from today.";
 });
 
+/* ---------- home-screen install (web only) ---------- */
+function paintInstall(){const c=$("installCard");if(!WEB||WEB.standalone()||LS.get("installX")||DEMO){c.hidden=true;return}
+  c.hidden=false;const can=WEB.canPrompt();$("installBtn").hidden=!can;
+  $("installHow").textContent=can?"Opens full screen like an app, loads instantly and works offline.":WEB.isIOS()?"In Safari, tap the Share button (square with an arrow), then \"Add to Home Screen\". Primed then opens full screen like an app.":"Open your browser menu (⋮) and tap \"Install app\" or \"Add to Home screen\"."}
+$("installX").addEventListener("click",()=>{LS.set("installX",1);$("installCard").hidden=true});
+$("installBtn").addEventListener("click",async()=>{if(await WEB.install()){LS.set("installX",1);$("installCard").hidden=true}else paintInstall()});
+window.addEventListener("primed-installable",paintInstall);
 /* ---------- first-run tour ---------- */
 const TOUR=[
  ["One number every morning","Primed reads your sleep, heart rate, HRV and training, compares them with your own normal, and gives you a readiness score and a clear call for today.",'<span class="num" style="font-size:72px;color:var(--g);line-height:1">83</span><span style="font:700 26px Barlow,system-ui,sans-serif">Go hard</span>'],
@@ -1403,7 +1425,7 @@ const APPV="2026-12-04";let IS_OWNER=false,ERRS=[],COMMENTS=null;
 async function logErr(where,e){
   const code=(e&&e.code)||"error",msg=String((e&&e.message)||e||"").slice(0,300),rec={where,code,msg,at:new Date().toISOString(),day:today,v:APPV,ua:navigator.userAgent.slice(0,120),view:CUR||""};
   ERRS.push(rec);if(ERRS.length>20)ERRS.shift();try{const l=LS.get("errors")||[];l.push(rec);LS.set("errors",l.slice(-30))}catch(_){}
-  if(WEB&&!DEMO&&code!=="signed_out"){try{fetch("/api/fault",{method:"POST",headers:{"content-type":"application/json",...(localStorage.getItem("primed-session")?{authorization:"Bearer "+localStorage.getItem("primed-session")}:{})},body:JSON.stringify(rec)})}catch(_){}return}
+  if(WEB&&!DEMO&&code!=="signed_out"&&code!=="offline"){try{fetch("/api/fault",{method:"POST",headers:{"content-type":"application/json",...(localStorage.getItem("primed-session")?{authorization:"Bearer "+localStorage.getItem("primed-session")}:{})},body:JSON.stringify(rec)})}catch(_){}return}
   if(db&&IS_OWNER&&!DEMO){const id=(today+"_"+where).replace(/[^A-Za-z0-9_.:@+~-]/g,"-");try{const ref=db.doc("errors/"+id),s=await ref.get();const n=s.exists?((s.data()||{}).count||1)+1:1;await ref.set({...rec,count:n,first:s.exists?(s.data()||{}).first||rec.at:rec.at})}catch(_){}}
 }
 window.addEventListener("error",ev=>{logErr("script",{code:"script_error",message:(ev.message||"")+" @"+(ev.lineno||"")})});
@@ -1515,6 +1537,7 @@ async function boot(){
     try{const s=await udoc("logs").get();if(s.exists)LOGS=(s.data()||{}).logs||{}}catch(e){}
     if(!Object.keys(LOGS).length)LOGS=LS.get("logs")||{};
   }else{LOGS=LS.get("logs")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
+  if(WEB)setTimeout(paintInstall,800);
   if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m&&m.device){DEV=String(m.device).replace(/^garmin\s*/i,"");paintSrc()}}).catch(()=>{});
   if(WEB&&WEB.signedIn()&&!OVER.dob&&!G.dob)setTimeout(()=>{if(!$("banner").textContent)banner("Add your birthday, weight, max HR and FTP in Profile so your scores are accurate. Garmin doesn't share them with apps.")},1500);
   load(false);
