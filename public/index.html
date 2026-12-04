@@ -260,7 +260,7 @@ button{cursor:pointer}
   <div class="card"><h2 data-i="planner">Sleep planner · tonight</h2>
     <div class="wakeRow"><label for="wake">Wake up at</label><input type="time" id="wake" value="07:00"><span class="small mute" id="wakeNote"></span></div>
     <div class="planner" id="planner"></div><div class="small mute" id="plannerNote" style="margin-top:8px"></div></div>
-  <div class="card"><h2 data-i="sleepcols">Hours slept vs needed · 14 nights</h2><div class="cols tall" id="sleepCols"></div><div class="small mute" style="margin-top:6px">Bar = hours slept, tick = hours needed.</div></div>
+  <div class="card"><h2 data-i="sleepcols">Hours slept vs needed · 14 nights</h2><div class="cols tall" id="sleepCols"></div><div class="small mute" id="sleepColsTxt" style="margin-top:6px">Bar = hours slept, tick = hours needed. Tap a bar for the numbers.</div></div>
 </section>
 
 <!-- ================= RECOVERY ================= -->
@@ -323,6 +323,8 @@ button{cursor:pointer}
 .cols{display:flex;align-items:flex-end;gap:3px;height:96px;border-bottom:1px solid var(--line);position:relative}
 .cols.tall{height:130px}
 .cols span{flex:1;border-radius:4px 4px 0 0;min-height:2px;position:relative;overflow:visible}
+.cols span{cursor:pointer}.cols span::after{content:"";position:absolute;left:-2px;right:-2px;top:-30px;bottom:0}.cols.sel span{opacity:.35}.cols.sel span.on{opacity:1;box-shadow:0 0 0 2px var(--ink)}
+.trow .h .rd{font-weight:600;color:var(--ink)}
 .cols span i{position:absolute;left:-1px;right:-1px;height:2px;background:var(--ink);opacity:.8}
 .trow{margin-bottom:16px}.trow .h{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}
 </style>
@@ -331,7 +333,7 @@ button{cursor:pointer}
   <div class="gsrc" aria-label="Data source"></div>
   <div class="card">
     <div class="tabs" id="tabs"><button type="button" data-n="7" aria-pressed="true">Week</button><button type="button" data-n="28" aria-pressed="false">Month</button></div>
-    <div id="trendCharts"></div>
+    <div class="small mute" style="margin-bottom:8px">Tap any bar to see that day's number.</div><div id="trendCharts"></div>
   </div>
   <div class="card"><h2 data-i="accuracy">Is Primed right for you?</h2><div id="acc"></div></div>
   <div class="card"><h2>This week vs last week</h2><div class="grid" id="cmp"></div><a href="#week" class="primary" style="display:grid;place-items:center;min-height:46px;border-radius:12px;text-decoration:none;margin-top:12px;font-weight:700">Open weekly report</a></div>
@@ -993,7 +995,7 @@ function renderSleep(r){renderNeed();renderNaps();
     ["Bedtime spread",r.onSD==null?"–":`${Math.round(r.onSD)} min`,"variation over 7 nights"],["Breathing",r.respT?`${r.respT}/min`:"–","during sleep"]].map(([l,v,d])=>mcard([l,v,esc(d)])).join("");
   renderPlanner();
   const d14=r.days.slice(-14),mx=Math.max(10,...d14.map(x=>Math.max(x.sleep||0,x.need||0)));
-  $("sleepCols").innerHTML=d14.map(x=>x.sleep==null?`<span style="height:2px;background:var(--line)"></span>`:`<span title="${x.date}" style="height:${x.sleep/mx*100}%;background:${x.sp>=.85?"var(--sl)":"#4b558f"}">${x.need?`<i style="bottom:calc(${x.need/x.sleep*100}% - 1px)"></i>`:""}</span>`).join("");
+  $("sleepCols").innerHTML=d14.map(x=>x.sleep==null?`<span style="height:2px;background:var(--line)"></span>`:`<span data-tv="${esc(new Date(x.date+"T12:00:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"})+" · slept "+H(x.sleep)+(x.need?" of "+H(x.need)+" needed":""))}" style="height:${x.sleep/mx*100}%;background:${x.sp>=.85?"var(--sl)":"#4b558f"}">${x.need?`<i style="bottom:calc(${x.need/x.sleep*100}% - 1px)"></i>`:""}</span>`).join("");
 }
 function renderGoals(r){
   const now=new Date(today+"T12:00:00"),dow=(now.getDay()+6)%7,start=addD(today,-dow);
@@ -1100,19 +1102,22 @@ function renderFitness(r){
 }
 function renderTrends(){
   const r=R;if(!r)return;const d=r.days.slice(-TN);
-  const col=(v,max,c)=>v==null?`<span style="height:2px;background:var(--line)"></span>`:`<span title="${Math.round(v*10)/10}" style="height:${clamp(v/max*100,2,100)}%;background:${c}"></span>`;
+const dl=k=>new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});
+  let CI=0;const col=(v,max,c,lab)=>{const k=d[CI++%d.length].date;return v==null?`<span data-tv="${esc(dl(k))} · no data" style="height:2px;background:var(--line)"></span>`:`<span data-tv="${esc(dl(k)+" · "+lab)}" style="height:${clamp(v/max*100,2,100)}%;background:${c}"></span>`};
   const avg=k=>{const v=d.map(x=>x[k]).filter(x=>x!=null);return v.length?mean(v):null};
   const hmap={};HIST.forEach(x=>{if(x&&x.date)hmap[x.date]=x});hmap[r.last.date]={...(hmap[r.last.date]||{}),readiness:Math.round(r.score),wellness:r.well==null?(hmap[r.last.date]||{}).wellness:Math.round(r.well)};
   const hr=d.map(x=>hmap[x.date]||{}),nR=hr.filter(x=>x.readiness!=null).length,nW=hr.filter(x=>x.wellness!=null).length;
   const hav=k=>{const v=hr.map(x=>x[k]).filter(x=>x!=null);return v.length?mean(v):null};
   const rows=[];
-  if(nR)rows.push(["Readiness",hr.map(x=>col(x.readiness??null,100,bandCol(x.readiness??null))),hav("readiness"),v=>Math.round(v)]);
-  rows.push(["Recovery",d.map(x=>col(x.body,100,bandCol(x.body))),avg("body"),v=>Math.round(v)+"%"],
-    ["Effort",d.map(x=>col(x.strain,100,"var(--st)")),avg("strain"),v=>Math.round(v)],
-    ["Sleep score",d.map(x=>col(x.sp==null?null:x.sp*100,100,"var(--sl)")),avg("sp"),v=>Math.round(v*100)+"%"],
-    ["HRV",d.map(x=>col(x.hrv,Math.max(80,...d.map(y=>y.hrv||0)),"#c9d2dc")),avg("hrv"),v=>Math.round(v)+" ms"]);
-  if(nW)rows.push(["Morning check",hr.map(x=>col(x.wellness??null,100,"#8b96a5")),hav("wellness"),v=>Math.round(v)]);
-  $("trendCharts").innerHTML=(nR<3?'<div class="small mute" style="margin-bottom:10px">Readiness and morning-check history fill in from the days you open the app.</div>':"")+rows.map(([n,c,a,f])=>`<div class="trow"><div class="h"><b>${n}</b><span class="mute">avg ${a==null?"–":f(a)}</span></div><div class="cols">${c.join("")}</div></div>`).join("")
+  const RL=v=>v==null?"":v>=67?" (green)":v>=34?" (yellow)":" (red)";
+  if(nR){CI=0;rows.push(["Readiness",hr.map(x=>col(x.readiness??null,100,bandCol(x.readiness??null),Math.round(x.readiness)+RL(x.readiness))),hav("readiness"),v=>Math.round(v)])}
+  CI=0;const rec=d.map(x=>col(x.body,100,bandCol(x.body),Math.round(x.body)+"%"+RL(x.body)));
+  CI=0;const eff=d.map(x=>col(x.strain,100,"var(--st)",`effort ${Math.round(x.strain)}`));
+  CI=0;const slp=d.map(x=>col(x.sp==null?null:x.sp*100,100,"var(--sl)",x.sp==null?"":`${Math.round(x.sp*100)}% · slept ${H(x.sleep)} of ${H(x.need)}`));
+  CI=0;const hrvc=d.map(x=>col(x.hrv,Math.max(80,...d.map(y=>y.hrv||0)),"#c9d2dc",`${Math.round(x.hrv)} ms`));
+  rows.push(["Recovery",rec,avg("body"),v=>Math.round(v)+"%"],["Effort",eff,avg("strain"),v=>Math.round(v)],["Sleep score",slp,avg("sp"),v=>Math.round(v*100)+"%"],["HRV",hrvc,avg("hrv"),v=>Math.round(v)+" ms"]);
+  if(nW){CI=0;rows.push(["Morning check",hr.map(x=>col(x.wellness??null,100,"#8b96a5",`${Math.round(x.wellness)} / 100`)),hav("wellness"),v=>Math.round(v)])}
+  $("trendCharts").innerHTML=(nR<3?'<div class="small mute" style="margin-bottom:10px">Readiness and morning-check history fill in from the days you open the app.</div>':"")+rows.map(([n,c,a,f])=>`<div class="trow"><div class="h"><b>${n}</b><span class="mute" data-avg="avg ${a==null?"–":f(a)}">avg ${a==null?"–":f(a)}</span></div><div class="cols">${c.join("")}</div></div>`).join("")
     +`<div class="small mute">${esc(new Date(d[0].date+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"}))} – today</div>`;
   const wk=r.days.slice(-7),pw=r.days.slice(-14,-7),av=(a,k)=>{const v=a.map(x=>x[k]).filter(x=>x!=null);return v.length?mean(v):null};
   $("cmp").innerHTML=[["Recovery","body",v=>Math.round(v)+"%",1],["Effort","strain",v=>Math.round(v),null],["Sleep","sleep",v=>H(v),1],["HRV","hrv",v=>Math.round(v)+" ms",1]].map(([n,k,f,goodUp])=>{const a=av(wk,k),b=av(pw,k);if(a==null)return"";
@@ -1524,6 +1529,12 @@ async function pushTurnOn(msgEl){msgEl.style.color="var(--mute)";msgEl.textConte
   catch(e){msgEl.style.color="var(--bad,#ff6b6b)";msgEl.textContent=(e&&e.message)||"Couldn't turn on notifications.";if(!(e&&["blocked","unsupported"].includes(e.code)))logErr("push_on",e)}
   paintPush()}
 $("pushBtn").addEventListener("click",()=>pushTurnOn($("pushMsg")));
+// Tap a bar in any chart to read its day and value; tap it again (or another bar) to change; tap again to go back.
+document.addEventListener("click",e=>{const b=e.target.closest(".cols span[data-tv]");if(!b)return;const c=b.parentElement,on=b.classList.contains("on");
+  c.querySelectorAll("span.on").forEach(x=>x.classList.remove("on"));c.classList.toggle("sel",!on);if(!on)b.classList.add("on");
+  const row=c.closest(".trow"),out=row?row.querySelector("[data-avg]"):c.id==="sleepCols"?$("sleepColsTxt"):null;if(!out)return;
+  if(row){out.textContent=on?out.dataset.avg:b.dataset.tv;out.classList.toggle("rd",!on)}
+  else out.textContent=on?"Bar = hours slept, tick = hours needed. Tap a bar for the numbers.":b.dataset.tv});
 // Sleep planner tiles: tap for that option's explanation, tap again for the general one.
 const plTap=e=>{const t=e.target.closest("[data-pl]");if(!t)return;const p=+t.dataset.pl;PLSEL=PLSEL===p?null:p;renderPlanner()};
 $("planner").addEventListener("click",plTap);$("planner").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();plTap(e)}});
