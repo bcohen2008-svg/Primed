@@ -31,6 +31,7 @@ button{cursor:pointer}
 [hidden]{display:none!important}
 .arc{animation:fill 1.1s cubic-bezier(.2,.8,.2,1) both}
 @keyframes fill{from{stroke-dashoffset:var(--c)}}
+#refresh.spin svg{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .sk{background:linear-gradient(90deg,#161b22 0%,#222a35 50%,#161b22 100%);background-size:200% 100%;animation:sh 1.3s linear infinite;border-radius:10px;color:transparent!important}
 @keyframes sh{to{background-position:-200% 0}}
 .demo{background:rgba(245,196,0,.12);border-bottom:1px solid rgba(245,196,0,.35);color:#f7d54a;font-size:14px;text-align:center;padding:8px 12px}
@@ -1583,7 +1584,15 @@ $("saveW").addEventListener("click",async()=>{
 });
 $("wake").addEventListener("change",async e=>{const[h,m]=e.target.value.split(":").map(Number);if(isNaN(h))return;WAKE=h*60+m;renderPlanner();if(!DEMO)saveProfile()});
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;TN=+b.dataset.n;document.querySelectorAll("#tabs button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderTrends()});
-$("refresh").addEventListener("click",()=>{if(DEMO){startDemo();return}load(true)});
+// Refresh: on the website, reload the whole page so "today" moves to the new day and the newest version loads
+// (a home-screen app left open overnight would otherwise keep yesterday's date). Inside Claude, refetch the data.
+$("refresh").addEventListener("click",async()=>{const b=$("refresh");if(b.classList.contains("spin"))return;b.classList.add("spin");
+  if(DEMO){startDemo();setTimeout(()=>b.classList.remove("spin"),400);return}
+  if(WEB){setTimeout(()=>location.reload(),150);return}
+  try{await load(true);$("fresh").textContent="Updated just now."}finally{b.classList.remove("spin")}});
+// Home-screen app brought back after a while (or on a new day): reload so the newest night and date show up.
+if(WEB){let hid=0;document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){hid=Date.now();return}
+  if(DEMO)return;if(ymd(new Date())!==today||(hid&&Date.now()-hid>30*60e3))location.reload()})}
 recomputeP();paintProfile();paintWellCard();
 async function boot(){
   db=await claude.use("db");const user=await claude.use("user");
