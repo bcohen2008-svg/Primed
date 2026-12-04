@@ -1,0 +1,360 @@
+// Primed backend — Cloudflare Worker + D1.
+// Garmin OAuth2 (PKCE) sign-in, Garmin push receiver, per-user app state, fault log, and a small "tool" API
+// that returns data in the same shape the Primed app already understands.
+
+const GARMIN_AUTH = "https://connect.garmin.com/oauth2Confirm";
+const GARMIN_TOKEN = "https://connectapi.garmin.com/di-oauth2-service/oauth/token"; // per Garmin OAuth2 PKCE spec
+const GARMIN_API = "https://apis.garmin.com";
+const SESSION_DAYS = 90;
+const APP_VERSION = "web-1";
+
+/* ------------------------------------------------------------------ helpers */
+const now = () => Date.now();
+const json = (data, status = 200, extra = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra } });
+const err = (status, code, message) => json({ error: { code, message } }, status);
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const randomToken = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+const sha256 = async (s) => b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+const ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
+const addDays = (day, n) => ymd(Date.parse(day + "T12:00:00Z") + n * 864e5);
+const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+
+// AES-GCM for Garmin tokens at rest. TOKEN_KEY = any long random string (set as a secret).
+async function aesKey(env) {
+  const raw = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(env.TOKEN_KEY || ""));
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+async function enc(env, text) {
+  if (!text) return null;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await aesKey(env), new TextEncoder().encode(text));
+  return b64url(iv) + "." + b64url(ct);
+}
+async function dec(env, blob) {
+  if (!blob) return null;
+  const [ivs, cts] = blob.split(".");
+  const un = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: un(ivs) }, await aesKey(env), un(cts));
+  return new TextDecoder().decode(pt);
+}
+
+/* ------------------------------------------------------------------ sessions */
+async function userFromRequest(req, env) {
+  const h = req.headers.get("authorization") || "";
+  const tok = h.startsWith("Bearer ") ? h.slice(7).trim() : null;
+  if (!tok) return null;
+  const row = await env.DB.prepare("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?")
+    .bind(await sha256(tok), now()).first();
+  if (row) await env.DB.prepare("UPDATE users SET last_seen = ? WHERE id = ?").bind(now(), row.id).run();
+  return row || null;
+}
+
+/* ------------------------------------------------------------------ Garmin OAuth */
+function redirectUri(req) {
+  const u = new URL(req.url);
+  return `${u.origin}/auth/garmin/callback`;
+}
+async function authStart(req, env) {
+  if (!env.GARMIN_CLIENT_ID || env.GARMIN_CLIENT_ID === "SET_ME") return err(500, "not_configured", "Garmin client ID is not set yet.");
+  const verifier = randomToken(48);
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const state = randomToken(24);
+  await env.DB.prepare("INSERT INTO oauth_state (state, verifier, created_at) VALUES (?, ?, ?)").bind(state, verifier, now()).run();
+  const p = new URLSearchParams({ response_type: "code", client_id: env.GARMIN_CLIENT_ID, code_challenge: challenge, code_challenge_method: "S256", redirect_uri: redirectUri(req), state });
+  return Response.redirect(`${GARMIN_AUTH}?${p}`, 302);
+}
+async function tokenRequest(env, params) {
+  const r = await fetch(GARMIN_TOKEN, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params) });
+  const text = await r.text();
+  if (!r.ok) throw Object.assign(new Error(`Garmin token error ${r.status}: ${text.slice(0, 200)}`), { code: "garmin_token" });
+  return JSON.parse(text);
+}
+async function authCallback(req, env) {
+  const u = new URL(req.url);
+  const back = (msg) => Response.redirect(`${u.origin}/#auth_error=${encodeURIComponent(msg)}`, 302);
+  if (u.searchParams.get("error")) return back("You cancelled the Garmin connection.");
+  const code = u.searchParams.get("code"), state = u.searchParams.get("state");
+  if (!code || !state) return back("Garmin didn't send a code. Try again.");
+  const st = await env.DB.prepare("SELECT verifier, created_at FROM oauth_state WHERE state = ?").bind(state).first();
+  await env.DB.prepare("DELETE FROM oauth_state WHERE state = ?").bind(state).run();
+  if (!st || now() - st.created_at > 15 * 60e3) return back("That sign-in link expired. Try again.");
+  try {
+    const t = await tokenRequest(env, { grant_type: "authorization_code", client_id: env.GARMIN_CLIENT_ID, client_secret: env.GARMIN_CLIENT_SECRET, code, code_verifier: st.verifier, redirect_uri: redirectUri(req) });
+    const idr = await fetch(`${GARMIN_API}/wellness-api/rest/user/id`, { headers: { authorization: `Bearer ${t.access_token}` } });
+    if (!idr.ok) throw Object.assign(new Error(`Garmin user id error ${idr.status}`), { code: "garmin_user_id" });
+    const gid = String((await idr.json()).userId);
+    let user = await env.DB.prepare("SELECT id FROM users WHERE garmin_user_id = ?").bind(gid).first();
+    const uid = user ? user.id : crypto.randomUUID();
+    const exp = now() + (t.expires_in || 86400) * 1000, rexp = t.refresh_token_expires_in ? now() + t.refresh_token_expires_in * 1000 : null;
+    if (user) await env.DB.prepare("UPDATE users SET access_enc=?, refresh_enc=?, token_expires=?, refresh_expires=?, last_seen=? WHERE id=?")
+      .bind(await enc(env, t.access_token), await enc(env, t.refresh_token), exp, rexp, now(), uid).run();
+    else await env.DB.prepare("INSERT INTO users (id, garmin_user_id, access_enc, refresh_enc, token_expires, refresh_expires, created_at, last_seen) VALUES (?,?,?,?,?,?,?,?)")
+      .bind(uid, gid, await enc(env, t.access_token), await enc(env, t.refresh_token), exp, rexp, now(), now()).run();
+    const session = randomToken(32);
+    await env.DB.prepare("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?,?,?,?)").bind(await sha256(session), uid, now(), now() + SESSION_DAYS * 864e5).run();
+    return Response.redirect(`${u.origin}/#session=${session}${user ? "" : "&new=1"}`, 302);
+  } catch (e) {
+    await logFault(env, null, "server", e.code || "oauth", String(e.message || e));
+    return back("Couldn't finish connecting Garmin. Try again in a minute.");
+  }
+}
+async function garminAccess(env, user) {
+  if (user.token_expires && user.token_expires - 120e3 > now()) return dec(env, user.access_enc);
+  const refresh = await dec(env, user.refresh_enc);
+  if (!refresh) return null;
+  const t = await tokenRequest(env, { grant_type: "refresh_token", client_id: env.GARMIN_CLIENT_ID, client_secret: env.GARMIN_CLIENT_SECRET, refresh_token: refresh });
+  await env.DB.prepare("UPDATE users SET access_enc=?, refresh_enc=?, token_expires=? WHERE id=?")
+    .bind(await enc(env, t.access_token), await enc(env, t.refresh_token || refresh), now() + (t.expires_in || 86400) * 1000, user.id).run();
+  return t.access_token;
+}
+
+/* ------------------------------------------------------------------ Garmin push */
+// Garmin posts {"sleeps":[...], "dailies":[...], "hrv":[...], "activities":[...], "activityDetails":[...], ...}
+// Each item carries the Garmin userId. We keep items for users we know and ignore the rest.
+function itemDay(it) {
+  if (it.calendarDate) return it.calendarDate;
+  const s = it.startTimeInSeconds ?? it.summary?.startTimeInSeconds;
+  const off = it.startTimeOffsetInSeconds ?? it.summary?.startTimeOffsetInSeconds ?? 0;
+  return s != null ? ymd((s + off) * 1000) : null;
+}
+function itemId(kind, it) {
+  return String(it.summaryId ?? it.activityId ?? `${kind}-${it.calendarDate ?? it.startTimeInSeconds ?? randomToken(6)}`);
+}
+// Best average power over standard durations, from second-by-second samples.
+function powerBests(samples) {
+  const w = [];
+  for (const s of samples || []) if (s.powerInWatts != null && s.startTimeInSeconds != null) w.push([s.startTimeInSeconds, +s.powerInWatts]);
+  if (w.length < 30) return null;
+  w.sort((a, b) => a[0] - b[0]);
+  const t0 = w[0][0], n = w[w.length - 1][0] - t0 + 1, sec = new Float64Array(n);
+  for (const [t, p] of w) sec[t - t0] = p;           // gaps count as 0 W (coasting)
+  const best = (d) => { if (n < d) return null; let s = 0, m = 0; for (let i = 0; i < n; i++) { s += sec[i]; if (i >= d) s -= sec[i - d]; if (i >= d - 1 && s > m) m = s; } return Math.round(m / d); };
+  // Normalized power: 30 s rolling average, ^4, mean, ^0.25
+  let np = null; if (n >= 60) { let s = 0, acc = 0, c = 0; for (let i = 0; i < n; i++) { s += sec[i]; if (i >= 30) s -= sec[i - 30]; if (i >= 29) { acc += (s / 30) ** 4; c++; } } np = Math.round((acc / c) ** 0.25); }
+  const avg = Math.round(sec.reduce((a, b) => a + b, 0) / n);
+  return { "5s": best(5), "1min": best(60), "5min": best(300), "20min": best(1200), "60min": best(3600), np, avg };
+}
+async function garminPush(req, env, key) {
+  if (!env.PUSH_KEY || key !== env.PUSH_KEY) return err(404, "not_found", "Not found");
+  let body; try { body = await req.json(); } catch { return err(400, "bad_json", "Bad JSON"); }
+  const map = new Map(); // garmin user id -> our id
+  const ourId = async (gid) => {
+    gid = String(gid); if (map.has(gid)) return map.get(gid);
+    const r = await env.DB.prepare("SELECT id FROM users WHERE garmin_user_id = ?").bind(gid).first();
+    map.set(gid, r ? r.id : null); return r ? r.id : null;
+  };
+  const stmts = [];
+  for (const [kind, items] of Object.entries(body || {})) {
+    if (!Array.isArray(items)) continue;
+    for (const it of items) {
+      const uid = it && it.userId != null ? await ourId(it.userId) : null;
+      if (!uid) continue;
+      if (kind === "deregistrations") { stmts.push(...deleteUserStmts(env, uid)); continue; }
+      let stored = it;
+      if (kind === "activityDetails") {
+        // Keep the summary and the computed power numbers, not thousands of raw samples.
+        const pb = powerBests(it.samples);
+        const hr = (it.samples || []).map((s) => s.heartRate).filter((v) => v > 0);
+        stored = { summary: it.summary || {}, activityId: it.activityId, power: pb, maxHr: hr.length ? Math.max(...hr) : null };
+      }
+      const dev = it.deviceName || it.summary?.deviceName;
+      if (dev) stmts.push(env.DB.prepare("UPDATE users SET device = ? WHERE id = ?").bind(String(dev).slice(0, 60), uid));
+      stmts.push(env.DB.prepare("INSERT INTO garmin_data (user_id, kind, item_id, day, json, received_at) VALUES (?,?,?,?,?,?) ON CONFLICT(user_id, kind, item_id) DO UPDATE SET day=excluded.day, json=excluded.json, received_at=excluded.received_at")
+        .bind(uid, kind, itemId(kind, it.summary ? { ...it.summary, activityId: it.activityId } : it), itemDay(it), JSON.stringify(stored), now()));
+    }
+  }
+  for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
+  return json({ ok: true, stored: stmts.length });
+}
+
+/* ------------------------------------------------------------------ data shaping (same shape as the Garmin connector) */
+async function rows(env, uid, kind, fromDay, toDay) {
+  const r = await env.DB.prepare("SELECT json FROM garmin_data WHERE user_id = ? AND kind = ? AND day >= ? AND day <= ? ORDER BY day").bind(uid, kind, fromDay, toDay).all();
+  return (r.results || []).map((x) => JSON.parse(x.json));
+}
+const offsetMean = (map, from, to) => {
+  if (!map) return null;
+  const v = Object.entries(map).filter(([o]) => (from == null || +o >= from) && (to == null || +o <= to)).map(([, x]) => +x).filter((x) => x > 0);
+  return mean(v);
+};
+async function sleepNights(env, uid, a, b) {
+  const [sl, hr, dl] = await Promise.all([rows(env, uid, "sleeps", a, b), rows(env, uid, "hrv", a, b), rows(env, uid, "dailies", a, b)]);
+  const hrvBy = Object.fromEntries(hr.map((h) => [h.calendarDate, h.lastNightAvg]));
+  const rhrBy = Object.fromEntries(dl.map((d) => [d.calendarDate, d.restingHeartRateInBeatsPerMinute]));
+  const byDay = {};
+  for (const s of sl) { const d = s.calendarDate; if (!d) continue; if (!byDay[d] || (s.durationInSeconds || 0) > (byDay[d].durationInSeconds || 0)) byDay[d] = s; }
+  return Object.values(byDay).sort((x, y) => (x.calendarDate < y.calendarDate ? -1 : 1)).map((s) => {
+    const dur = s.durationInSeconds || 0, awake = s.awakeDurationInSeconds || 0, start = s.startTimeInSeconds;
+    const spo2 = offsetMean(s.timeOffsetSleepSpo2), resp = offsetMean(s.timeOffsetSleepRespiration);
+    return {
+      date: s.calendarDate, sleep_seconds: dur, nap_seconds: 0,
+      sleep_start: start != null ? start * 1000 : null, sleep_end: start != null ? (start + dur + awake) * 1000 : null,
+      sleep_score: s.overallSleepScore?.value ?? null,
+      deep_sleep_seconds: s.deepSleepDurationInSeconds || 0, light_sleep_seconds: s.lightSleepDurationInSeconds || 0,
+      rem_sleep_seconds: s.remSleepInSeconds || 0, awake_seconds: awake, awake_count: null,
+      resting_heart_rate_bpm: rhrBy[s.calendarDate] ?? null, avg_overnight_hrv: hrvBy[s.calendarDate] ?? null,
+      avg_spo2_percent: spo2 != null ? Math.round(spo2 * 10) / 10 : null, avg_resp: resp,
+      sleep_hours: Math.round(dur / 36) / 100,
+    };
+  });
+}
+const TYPE = (t) => String(t || "").toLowerCase();
+async function activities(env, uid, a, b) {
+  const [acts, det] = await Promise.all([rows(env, uid, "activities", a, b), rows(env, uid, "activityDetails", a, b)]);
+  const detBy = Object.fromEntries(det.map((d) => [String(d.activityId ?? d.summary?.activityId), d]));
+  const list = acts.map((x) => {
+    const id = String(x.activityId ?? x.summaryId), off = x.startTimeOffsetInSeconds || 0, d = detBy[id];
+    const local = new Date((x.startTimeInSeconds + off) * 1000).toISOString().replace("T", " ").slice(0, 19);
+    return {
+      id, name: x.activityName || x.activityType || "Activity", type: TYPE(x.activityType), start_time: local,
+      duration_seconds: x.durationInSeconds || 0, distance_meters: x.distanceInMeters ?? null, calories: x.activeKilocalories ?? null,
+      avg_hr_bpm: x.averageHeartRateInBeatsPerMinute ?? null, max_hr_bpm: x.maxHeartRateInBeatsPerMinute ?? d?.maxHr ?? null,
+      avg_speed_mps: x.averageSpeedInMetersPerSecond ?? null, device: x.deviceName ?? null,
+      _power: d?.power || null, _avgPower: x.averagePowerInWatts ?? null,
+    };
+  });
+  return list.sort((p, q) => (p.start_time < q.start_time ? 1 : -1));
+}
+
+async function tool(env, user, name, args) {
+  const uid = user.id, today = ymd(now() + 14 * 3600e3);   // generous "today" so late time zones get the newest night
+  switch (name) {
+    case "get_sleep_summary_range": {
+      const nights = await sleepNights(env, uid, args.start_date, args.end_date || today);
+      return { nights: nights.map(({ avg_resp, ...n }) => n) };
+    }
+    case "get_respiration_trend": {
+      const nights = await sleepNights(env, uid, args.start_date, args.end_date || today);
+      return { trend: nights.filter((n) => n.avg_resp).map((n) => ({ date: n.date, avg_sleep_breaths_per_min: Math.round(n.avg_resp * 10) / 10 })) };
+    }
+    case "get_activities_by_date": {
+      const list = await activities(env, uid, args.start_date, args.end_date || today);
+      return { activities: list.map(({ _power, _avgPower, ...a }) => a) };
+    }
+    case "get_activity": {
+      const id = String(args.activity_id);
+      const list = await activities(env, uid, addDays(today, -60), today);
+      const a = list.find((x) => x.id === id);
+      if (!a) return {};
+      return { normalized_power_watts: a._power?.np ?? null, avg_power_watts: a._power?.avg ?? a._avgPower ?? null, avg_hr_bpm: a.avg_hr_bpm };
+    }
+    case "get_power_duration_curve": {
+      const list = (await activities(env, uid, addDays(today, -120), today)).filter((a) => a._power && /cycl|bik|ride/.test(a.type)).slice(0, args.num_activities || 30);
+      const keys = ["5s", "1min", "5min", "20min", "60min"], sb = {};
+      for (const k of keys) { const m = Math.max(0, ...list.map((a) => a._power[k] || 0)); if (m > 0) sb[k] = { watts: m }; }
+      return { activities_analyzed: list.length, season_bests: sb };
+    }
+    case "get_stats_range": {
+      const dl = await rows(env, uid, "dailies", args.start_date, args.end_date || today);
+      return { days: dl.map((d) => ({ date: d.calendarDate, steps: d.steps ?? 0, has_data: true, is_partial: (d.durationInSeconds || 86400) < 86000, resting_hr: d.restingHeartRateInBeatsPerMinute ?? null })) };
+    }
+    case "get_stress_data": {
+      const st = (await rows(env, uid, "stressDetails", args.date || today, args.date || today))[0];
+      if (!st) return {};
+      const t0 = (st.startTimeInSeconds || 0) * 1000;
+      return { stressValuesArray: Object.entries(st.timeOffsetStressLevelValues || {}).map(([o, v]) => [t0 + +o * 1000, +v]) };
+    }
+    case "get_scheduled_workouts": return { scheduled_workouts: [], unavailable: "Planned workouts need Garmin's Training API, which Primed doesn't have yet." };
+    case "get_training_status": return {};           // the app computes its own load ratio
+    case "get_activity_hr_in_timezones": return [];  // zones card hides without data
+    case "get_user_profile": return { userData: {} }; // profile comes from the user's own settings
+    case "get_cycling_ftp": return {};
+    case "get_heart_rate_zones": return {};
+    default: return { error: `unknown tool ${name}` };
+  }
+}
+
+/* ------------------------------------------------------------------ app state, faults, account */
+async function logFault(env, uid, source, code, msg, extra = {}) {
+  try {
+    await env.DB.prepare("INSERT INTO faults (user_id, source, code, msg, view, ua, app_version, at) VALUES (?,?,?,?,?,?,?,?)")
+      .bind(uid, String(source || "").slice(0, 60), String(code || "").slice(0, 60), String(msg || "").slice(0, 500), String(extra.view || "").slice(0, 30), String(extra.ua || "").slice(0, 160), String(extra.v || APP_VERSION).slice(0, 20), now()).run();
+  } catch (_) {}
+}
+function deleteUserStmts(env, uid) {
+  return ["garmin_data", "app_state", "sessions"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid))
+    .concat([env.DB.prepare("DELETE FROM users WHERE id = ?").bind(uid)]);
+}
+async function deleteAccount(env, user) {
+  try { // tell Garmin to stop sending data for this user
+    const tok = await garminAccess(env, user);
+    if (tok) await fetch(`${GARMIN_API}/wellness-api/rest/user/registration`, { method: "DELETE", headers: { authorization: `Bearer ${tok}` } });
+  } catch (_) {}
+  await env.DB.batch(deleteUserStmts(env, user.id));
+  return json({ ok: true });
+}
+
+/* ------------------------------------------------------------------ router */
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url), p = url.pathname, m = req.method;
+    try {
+      if (p === "/auth/garmin/start") return authStart(req, env);
+      if (p === "/auth/garmin/callback") return authCallback(req, env);
+      if (p.startsWith("/garmin/push/") && m === "POST") return garminPush(req, env, p.split("/")[3]);
+      if (p === "/api/health") return json({ ok: true, version: APP_VERSION });
+
+      if (p === "/api/admin/faults") { // owner's fault feed: /api/admin/faults?key=ADMIN_KEY&since=<ms>
+        if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
+        const since = +url.searchParams.get("since") || now() - 3600e3;
+        const r = await env.DB.prepare("SELECT * FROM faults WHERE at >= ? ORDER BY at DESC LIMIT 200").bind(since).all();
+        const users = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
+        return json({ faults: r.results || [], users: users?.n ?? 0 });
+      }
+
+      if (p.startsWith("/api/")) {
+        if (p === "/api/fault" && m === "POST") { // anyone (signed in or not) can report a fault
+          const user = await userFromRequest(req, env).catch(() => null);
+          const b = await req.json().catch(() => ({}));
+          await logFault(env, user?.id || null, b.where, b.code, b.msg, b);
+          return json({ ok: true });
+        }
+        const user = await userFromRequest(req, env);
+        if (!user) return err(401, "unauthorized", "Sign in with Garmin first.");
+        if (p === "/api/me" && m === "GET") {
+          const n = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(day) AS last FROM garmin_data WHERE user_id = ? AND kind = 'sleeps'").bind(user.id).first();
+          return json({ id: user.id, device: user.device, owner: !!env.OWNER_GARMIN_ID && user.garmin_user_id === env.OWNER_GARMIN_ID, nights: n?.n || 0, lastNight: n?.last || null, createdAt: user.created_at });
+        }
+        if (p === "/api/me" && m === "DELETE") return deleteAccount(env, user);
+        if (p === "/api/logout" && m === "POST") {
+          const tok = (req.headers.get("authorization") || "").slice(7);
+          await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256(tok)).run();
+          return json({ ok: true });
+        }
+        if (p.startsWith("/api/tool/") && m === "POST") {
+          const name = p.slice(10), args = await req.json().catch(() => ({}));
+          return json(await tool(env, user, name, args || {}));
+        }
+        if (p === "/api/state" && m === "GET") {
+          const r = await env.DB.prepare("SELECT key, json FROM app_state WHERE user_id = ? LIMIT 2000").bind(user.id).all();
+          return json({ docs: (r.results || []).map((x) => ({ id: x.key, data: JSON.parse(x.json) })) });
+        }
+        const sm = p.match(/^\/api\/state\/([A-Za-z0-9_.:@+~-]{1,80})$/);
+        if (sm) {
+          const key = sm[1];
+          if (m === "GET") { const r = await env.DB.prepare("SELECT json FROM app_state WHERE user_id = ? AND key = ?").bind(user.id, key).first(); return json({ exists: !!r, data: r ? JSON.parse(r.json) : null }); }
+          if (m === "PUT") {
+            const text = await req.text(); if (text.length > 200000) return err(413, "too_large", "Too large");
+            JSON.parse(text);
+            await env.DB.prepare("INSERT INTO app_state (user_id, key, json, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, key) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at").bind(user.id, key, text, now()).run();
+            return json({ ok: true });
+          }
+          if (m === "DELETE") { await env.DB.prepare("DELETE FROM app_state WHERE user_id = ? AND key = ?").bind(user.id, key).run(); return json({ ok: true }); }
+        }
+        return err(404, "not_found", "Not found");
+      }
+      return env.ASSETS.fetch(req);
+    } catch (e) {
+      ctx.waitUntil(logFault(env, null, "server:" + p, e.code || "exception", String(e.stack || e.message || e)));
+      return err(500, "server_error", "Something went wrong on our side. It has been reported.");
+    }
+  },
+  async scheduled(_ev, env) {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(now()),
+      env.DB.prepare("DELETE FROM oauth_state WHERE created_at < ?").bind(now() - 3600e3),
+      env.DB.prepare("DELETE FROM faults WHERE at < ?").bind(now() - 90 * 864e5),
+    ]);
+  },
+};

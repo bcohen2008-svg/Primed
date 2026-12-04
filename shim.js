@@ -1,0 +1,55 @@
+// Web shim: lets the same Primed app run on its own site. Inside Claude, window.claude already exists and this does nothing.
+(function () {
+  if (window.claude) return;
+  const TK = "primed-session";
+  const h = new URLSearchParams(location.hash.slice(1));
+  const web = { authError: h.get("auth_error"), isNew: h.get("new") === "1" };
+  if (h.get("session")) { localStorage.setItem(TK, h.get("session")); history.replaceState(null, "", location.pathname + "#today"); }
+  else if (web.authError) history.replaceState(null, "", location.pathname + "#welcome");
+  const tok = () => localStorage.getItem(TK);
+  async function api(path, opt = {}) {
+    const headers = { ...(opt.headers || {}) };
+    if (tok()) headers.authorization = "Bearer " + tok();
+    if (opt.body) headers["content-type"] = "application/json";
+    let r;
+    try { r = await fetch(path, { ...opt, headers }); }
+    catch (e) { throw { code: "offline", message: "Can't reach Primed. Check your connection.", retryable: true }; }
+    if (r.status === 401) { localStorage.removeItem(TK); throw { code: "signed_out", message: "Please connect Garmin again." }; }
+    if (!r.ok) { let m = ""; try { m = (await r.json()).error.message; } catch (_) {} throw { code: "http_" + r.status, message: m || "Server error " + r.status, retryable: r.status >= 500 }; }
+    return r.json();
+  }
+  let ME = null;
+  const me = async () => ME || (ME = await api("/api/me"));
+  const keyOf = (path) => { const m = /^data\/users\/[^/]+\/(.+)$/.exec(path); return m ? m[1] : null; };
+  const snap = (id, exists, data) => ({ id, exists, data: () => data });
+  const enc = encodeURIComponent;
+  const db = {
+    doc(path) {
+      const k = keyOf(path);
+      return {
+        async get() { if (!k) return snap(path, false, null); const r = await api("/api/state/" + enc(k)); return snap(k, r.exists, r.data); },
+        async set(v) { if (k) await api("/api/state/" + enc(k), { method: "PUT", body: JSON.stringify(v) }); },
+        async update(v) { if (!k) return; const r = await api("/api/state/" + enc(k)); await api("/api/state/" + enc(k), { method: "PUT", body: JSON.stringify({ ...(r.data || {}), ...v }) }); },
+        async delete() { if (k) await api("/api/state/" + enc(k), { method: "DELETE" }); },
+      };
+    },
+    collection(path) {
+      const q = {
+        orderBy() { return q; }, limit() { return q; }, where() { return q; },
+        async get() { if (!/^data\/users\/[^/]+$/.test(path)) return { docs: [] }; const r = await api("/api/state"); return { docs: r.docs.map((d) => snap(d.id, true, d.data)) }; },
+      };
+      return q;
+    },
+  };
+  const user = { id: async () => (await me()).id, isOwner: async () => !!(await me()).owner };
+  const mcp = { async callTool(_server, tool, args) { return { payload: await api("/api/tool/" + tool, { method: "POST", body: JSON.stringify(args || {}) }) }; } };
+  const downloads = {
+    async save({ filename, data }) {
+      const u = URL.createObjectURL(data), a = document.createElement("a");
+      a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+    },
+  };
+  Object.assign(web, { api, me, signedIn: () => !!tok() });
+  window.PRIMED_WEB = web;
+  window.claude = { use: async (n) => { if (n === "downloads") return downloads; if (!tok()) return null; return { mcp, db, user }[n] || null; } };
+})();
