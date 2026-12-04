@@ -60,8 +60,8 @@ async function authStart(req, env) {
   if (!env.GARMIN_CLIENT_ID || env.GARMIN_CLIENT_ID === "SET_ME") return err(500, "not_configured", "Garmin client ID is not set yet.");
   const verifier = randomToken(48);
   const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
-  const state = randomToken(24);
-  await env.DB.prepare("INSERT INTO oauth_state (state, verifier, created_at) VALUES (?, ?, ?)").bind(state, verifier, now()).run();
+  const state = randomToken(24), link = (new URL(req.url).searchParams.get("link") || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || null;
+  await env.DB.prepare("INSERT INTO oauth_state (state, verifier, created_at, link) VALUES (?, ?, ?, ?)").bind(state, verifier, now(), link).run();
   const p = new URLSearchParams({ response_type: "code", client_id: env.GARMIN_CLIENT_ID, code_challenge: challenge, code_challenge_method: "S256", redirect_uri: redirectUri(req), state });
   return Response.redirect(`${GARMIN_AUTH}?${p}`, 302);
 }
@@ -77,7 +77,7 @@ async function authCallback(req, env) {
   if (u.searchParams.get("error")) return back("You cancelled the Garmin connection.");
   const code = u.searchParams.get("code"), state = u.searchParams.get("state");
   if (!code || !state) return back("Garmin didn't send a code. Try again.");
-  const st = await env.DB.prepare("SELECT verifier, created_at FROM oauth_state WHERE state = ?").bind(state).first();
+  const st = await env.DB.prepare("SELECT verifier, created_at, link FROM oauth_state WHERE state = ?").bind(state).first();
   await env.DB.prepare("DELETE FROM oauth_state WHERE state = ?").bind(state).run();
   if (!st || now() - st.created_at > 15 * 60e3) return back("That sign-in link expired. Try again.");
   try {
@@ -94,6 +94,9 @@ async function authCallback(req, env) {
       .bind(uid, gid, await enc(env, t.access_token), await enc(env, t.refresh_token), exp, rexp, now(), now()).run();
     const session = randomToken(32);
     await env.DB.prepare("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?,?,?,?)").bind(await sha256(session), uid, now(), now() + SESSION_DAYS * 864e5).run();
+    // Home-screen apps on iPhone keep separate storage from the browser that finished the Garmin sign-in.
+    // The app left a one-time "link" id; it claims this session with it when it comes back to the front.
+    if (st.link) await env.DB.prepare("INSERT OR REPLACE INTO link_sessions (link, session, created_at) VALUES (?,?,?)").bind(st.link, session, now()).run();
     if (!user) ctxRef.ctx?.waitUntil(backfill(env, { id: uid, access_enc: await enc(env, t.access_token), refresh_enc: null, token_expires: exp }).catch((e) => logFault(env, uid, "backfill", "exception", String(e))));
     return Response.redirect(`${u.origin}/#session=${session}${user ? "" : "&new=1"}`, 302);
   } catch (e) {
@@ -323,6 +326,13 @@ export default {
       if (p === "/auth/garmin/start") return authStart(req, env);
       if (p === "/auth/garmin/callback") return authCallback(req, env);
       if (p.startsWith("/garmin/push/") && m === "POST") return garminPush(req, env, p.split("/")[3]);
+      if (p === "/auth/link/claim" && m === "POST") {
+        const b = await req.json().catch(() => ({})), link = String(b.link || "").slice(0, 64);
+        const r = link ? await env.DB.prepare("SELECT session, created_at FROM link_sessions WHERE link = ?").bind(link).first() : null;
+        if (!r || now() - r.created_at > 20 * 60e3) return json({ session: null });
+        await env.DB.prepare("DELETE FROM link_sessions WHERE link = ?").bind(link).run();
+        return json({ session: r.session });
+      }
       if (p === "/api/health") return json({ ok: true, version: APP_VERSION });
 
       if (p === "/api/admin/faults") { // owner's fault feed: /api/admin/faults?key=ADMIN_KEY&since=<ms>
@@ -405,6 +415,7 @@ export default {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(now()),
       env.DB.prepare("DELETE FROM oauth_state WHERE created_at < ?").bind(now() - 3600e3),
+      env.DB.prepare("DELETE FROM link_sessions WHERE created_at < ?").bind(now() - 3600e3),
       env.DB.prepare("DELETE FROM faults WHERE at < ?").bind(now() - 90 * 864e5),
     ]);
   },

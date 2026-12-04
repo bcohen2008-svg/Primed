@@ -7,3 +7,6 @@ CREATE INDEX IF NOT EXISTS garmin_data_day ON garmin_data(user_id, kind, day);
 CREATE TABLE IF NOT EXISTS app_state (user_id TEXT NOT NULL, key TEXT NOT NULL, json TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, key));
 CREATE TABLE IF NOT EXISTS faults (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, source TEXT, code TEXT, msg TEXT, view TEXT, ua TEXT, app_version TEXT, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS faults_at ON faults(at);
+
+ALTER TABLE oauth_state ADD COLUMN link TEXT;
+CREATE TABLE IF NOT EXISTS link_sessions (link TEXT PRIMARY KEY, session TEXT NOT NULL, created_at INTEGER NOT NULL);

@@ -56,7 +56,23 @@
   const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const install = async () => { if (!deferred) return false; deferred.prompt(); const r = await deferred.userChoice.catch(() => null); deferred = null; return r && r.outcome === "accepted"; };
-  Object.assign(web, { api, me, signedIn: () => !!tok(), standalone, isIOS, install, canPrompt: () => !!deferred });
+  // Sign-in that survives the iPhone home-screen app / Safari split.
+  const LK = "primed-link";
+  const connect = () => { const id = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join(""); localStorage.setItem(LK, JSON.stringify({ id, at: Date.now() })); location.href = "/auth/garmin/start?link=" + id; };
+  async function claim() {
+    if (tok()) { localStorage.removeItem(LK); return false; }
+    let l = null; try { l = JSON.parse(localStorage.getItem(LK)); } catch (_) {}
+    if (!l || Date.now() - l.at > 20 * 60e3) return false;
+    try {
+      const r = await fetch("/auth/link/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ link: l.id }) }).then((x) => x.json());
+      if (r && r.session) { localStorage.setItem(TK, r.session); localStorage.removeItem(LK); location.replace(location.pathname + "#today"); location.reload(); return true; }
+    } catch (_) {}
+    return false;
+  }
+  claim();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") claim(); });
+  addEventListener("focus", claim);
+  Object.assign(web, { api, me, signedIn: () => !!tok(), connect, claim, standalone, isIOS, install, canPrompt: () => !!deferred });
   window.PRIMED_WEB = web;
   window.claude = { use: async (n) => { if (n === "downloads") return downloads; if (!tok()) return null; return { mcp, db, user }[n] || null; } };
 })();
