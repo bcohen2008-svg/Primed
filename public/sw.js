@@ -1,7 +1,7 @@
 // Primed service worker: opens instantly and works offline with the last version.
 // The app page is network-first (so updates arrive immediately); icons are cache-first.
 // API, sign-in and Garmin routes are never cached.
-const CACHE = "primed-v3";
+const CACHE = "primed-v4";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png", "/logo.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {

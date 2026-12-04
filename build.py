@@ -9,10 +9,10 @@ BUILD = hashlib.sha1((src + shim).encode()).hexdigest()[:10]
 out = src[:i] + "<script>\nwindow.PRIMED_BUILD=" + json.dumps(BUILD) + ";\n" + shim + "\n</script>\n" + src[i:]
 pathlib.Path("public/version.json").write_text(json.dumps({"build": BUILD}))
 HEAD = """<head>
-<link rel="icon" href="/icon-192.png">
+<link rel="icon" href="/icon-192.png?v=3">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1c">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Primed">
