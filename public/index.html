@@ -200,6 +200,7 @@ button{cursor:pointer}
 </style>
 <section data-view="today">
   <div class="card" id="installCard" hidden style="border-color:var(--st)"><div style="display:flex;gap:12px;align-items:flex-start"><img src="/icon-192.png" alt="" width="44" height="44" style="border-radius:11px;flex:none"><div style="flex:1;min-width:0"><b>Put Primed on your Home Screen</b><div class="small mute" id="installHow" style="margin-top:2px"></div></div><button type="button" id="installX" aria-label="Dismiss" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div><button type="button" class="primary" id="installBtn" hidden style="margin-top:10px">Install Primed</button></div>
+  <div class="card" id="pushCard" hidden style="border-color:var(--sl)"><div style="display:flex;gap:12px;align-items:flex-start"><div style="font-size:28px;line-height:1">🔔</div><div style="flex:1;min-width:0"><b>Get a ping when your score is ready</b><div class="small mute" style="margin-top:2px">One notification each morning, right after your watch syncs last night's sleep.</div></div><button type="button" id="pushX" aria-label="Dismiss" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div><button type="button" class="primary" id="pushBtn" style="margin-top:10px">Turn on</button><div class="small" id="pushMsg" style="margin-top:6px"></div></div>
   <div class="card" id="calibCard" hidden></div>
   <div class="card call" id="callCard" data-i="readiness">
     <h2>Today's call</h2>
@@ -431,6 +432,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <div class="btnrow"><button type="button" class="danger" id="delYes">Yes, delete everything</button><button type="button" id="delNo">Cancel</button></div></div>
     <div class="small mute" id="dMsg" style="margin-top:8px"></div>
   </div>
+  <div class="card" id="pushSet" hidden><h2>Morning notification</h2><div class="small mute" id="pushSetTxt" style="margin-bottom:10px"></div><button type="button" id="pushSetBtn" style="width:100%"></button></div>
   <div class="card"><button type="button" id="tourAgain" style="width:100%">Replay the intro</button><button type="button" id="signOut" style="width:100%;margin-top:8px" hidden>Sign out</button></div>
   <div class="card small"><h2>Health and safety</h2><span class="mute">Primed is a training tool, not a medical device. It doesn't diagnose, treat or prevent any condition, and its scores are estimates from wearable data, which can be wrong. If you have chest pain, fainting, unusual shortness of breath, a fever or anything that worries you, stop training and see a doctor. Talk to a doctor before starting hard training if you have a heart condition or other health problem.</span></div>
   <div class="card"><details><summary>How the engine works</summary>
@@ -557,6 +559,35 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
     },
   };
+  // AI coach: same interface the app uses inside Claude (sample(messages, {onText})), answered by /api/coach.
+  const sample = async (messages, opt = {}) => {
+    try { const r = await api("/api/coach", { method: "POST", body: JSON.stringify({ messages }), signal: opt.signal }); if (opt.onText) opt.onText({ text: r.text }); return { text: r.text }; }
+    catch (e) { if (e && e.code === "http_429") throw { code: "rate_limited", text: e.message }; if (e && e.name === "AbortError") throw { code: "aborted" }; throw { code: e.code || "error", text: e.message }; }
+  };
+  // Morning notification (web push). iPhone needs iOS 16.4+ and the home-screen app.
+  const pushOK = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const u8 = (b) => { b = b.replace(/-/g, "+").replace(/_/g, "/"); while (b.length % 4) b += "="; return Uint8Array.from(atob(b), (c) => c.charCodeAt(0)); };
+  async function pushState() {
+    if (!pushOK()) return isIOS() && !standalone() ? "needs_home_screen" : "unsupported";
+    if (Notification.permission === "denied") return "blocked";
+    const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
+    return sub ? "on" : "off";
+  }
+  async function pushOn() {
+    if (!pushOK()) throw { code: "unsupported", message: isIOS() && !standalone() ? "Add Primed to your Home Screen first, then turn this on from the app." : "This browser can't show notifications." };
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") throw { code: "blocked", message: "Notifications are blocked. Allow them for Primed in your phone's Settings." };
+    const reg = await navigator.serviceWorker.register("/sw.js"); await navigator.serviceWorker.ready;
+    const { key } = await api("/api/push/key");
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) });
+    await api("/api/push/subscribe", { method: "POST", body: JSON.stringify({ subscription: sub.toJSON() }) });
+    return api("/api/push/test", { method: "POST" });
+  }
+  async function pushOff() {
+    const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
+    if (sub) { await api("/api/push/subscribe", { method: "DELETE", body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {}); await sub.unsubscribe(); }
+  }
   // Home-screen app support
   if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
   let deferred = null;
@@ -580,9 +611,9 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
   claim();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") claim(); });
   addEventListener("focus", claim);
-  Object.assign(web, { api, me, signedIn: () => !!tok(), connect, claim, standalone, isIOS, install, canPrompt: () => !!deferred });
+  Object.assign(web, { pushState, pushOn, pushOff, api, me, signedIn: () => !!tok(), connect, claim, standalone, isIOS, install, canPrompt: () => !!deferred });
   window.PRIMED_WEB = web;
-  window.claude = { use: async (n) => { if (n === "downloads") return downloads; if (!tok()) return null; return { mcp, db, user }[n] || null; } };
+  window.claude = { use: async (n) => { if (n === "downloads") return downloads; if (!tok()) return null; return { mcp, db, user, sample }[n] || null; } };
 })();
 
 </script>
@@ -891,7 +922,7 @@ function render(r){
   $("pLoad").textContent=Math.round(r.loadS);$("pTarget").textContent=r.noInt?BANDS[0].tt:B.tt;
   $("gates").innerHTML=r.gates.map(([g,h])=>`<div class="gate ${h?"":"warn"}">${esc(g)}</div>`).join("");
   $("flags").innerHTML=r.flags.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join("");
-  paintWellCard();renderGoals(r);renderSleep(r);renderRecovery(r);renderStrain(r);renderTrends();renderPlan(r);if(CUR==="week")renderWeek();renderAgeCard();if(CUR==="age")renderAge();renderRate();renderAcc();paintSrc();paintInstall();if(!render.toured){render.toured=1;setTimeout(()=>tourOpen(false),600)}if(CUR==="coach"&&!COACH_BUSY)chatPaint();
+  paintWellCard();renderGoals(r);renderSleep(r);renderRecovery(r);renderStrain(r);renderTrends();renderPlan(r);if(CUR==="week")renderWeek();renderAgeCard();if(CUR==="age")renderAge();renderRate();renderAcc();paintSrc();paintInstall();paintPush();if(!render.toured){render.toured=1;setTimeout(()=>tourOpen(false),600)}if(CUR==="coach"&&!COACH_BUSY)chatPaint();
 }
 // Realistic target: never more than 1 h above your average sleep over the last 30 days, and never more
 // than your full need. People can add 30–60 min a night when they protect time in bed, not 2 h at once.
@@ -1374,7 +1405,7 @@ function coachOpen(){chatPaint()}
 async function coachAsk(q){
   q=String(q||"").trim();if(!q||COACH_BUSY)return;
   const sample=await claude.use("sample");
-  if(!sample){CHAT.push({role:"user",content:q},{role:"assistant",content:WEB?"The coach is coming to the web version soon. For now it works when you open Primed inside Claude.":"The coach needs Claude. Open Primed on claude.ai or in the Claude app."});chatPaint();return}
+  if(!sample){CHAT.push({role:"user",content:q},{role:"assistant",content:WEB?"Connect Garmin first, then ask the coach anything about your numbers.":"The coach needs Claude. Open Primed on claude.ai or in the Claude app."});chatPaint();return}
   if(!R){CHAT.push({role:"user",content:q},{role:"assistant",content:"Your numbers haven't loaded yet. Try again once Today shows a score."});chatPaint();return}
   COACH_BUSY=true;$("askB").disabled=true;
   const hist=CHAT.filter(m=>!m.wait&&!m.err).slice(-8);
@@ -1419,6 +1450,22 @@ function paintInstall(){const c=$("installCard");if(!WEB||WEB.standalone()||LS.g
 $("installX").addEventListener("click",()=>{LS.set("installX",1);$("installCard").hidden=true});
 $("installBtn").addEventListener("click",async()=>{if(await WEB.install()){LS.set("installX",1);$("installCard").hidden=true}else paintInstall()});
 window.addEventListener("primed-installable",paintInstall);
+// Morning notification (web version only; inside Claude there is no push).
+async function paintPush(){if(!WEB||DEMO||!WEB.signedIn()){$("pushCard").hidden=true;$("pushSet").hidden=true;return}
+  let st="unsupported";try{st=await WEB.pushState()}catch(_){}
+  $("pushCard").hidden=!(st==="off"&&WEB.standalone()&&!LS.get("pushX")&&R);
+  $("pushSet").hidden=false;
+  const T={on:["On. You'll get one notification each morning when your score is ready.","Turn off"],off:["Off. Turn it on to get a ping each morning when your score is ready.","Turn on"],
+    blocked:["Blocked in your phone's settings. Allow notifications for Primed there, then come back.",""],needs_home_screen:["On iPhone, notifications only work in the Home Screen app. Add Primed to your Home Screen (Share → Add to Home Screen), open it from there, and turn this on.",""],
+    unsupported:["This browser can't show notifications. Try Chrome on Android, or the Home Screen app on iPhone.",""]}[st];
+  $("pushSetTxt").textContent=T[0];$("pushSetBtn").textContent=T[1];$("pushSetBtn").hidden=!T[1];$("pushSetBtn").dataset.st=st}
+async function pushTurnOn(msgEl){msgEl.style.color="var(--mute)";msgEl.textContent="Turning on…";
+  try{const r=await WEB.pushOn();msgEl.style.color="var(--sl)";msgEl.textContent=r&&r.sent?"Done. You should see a test notification now.":"Turned on.";LS.set("pushX",1)}
+  catch(e){msgEl.style.color="var(--bad,#ff6b6b)";msgEl.textContent=(e&&e.message)||"Couldn't turn on notifications.";if(!(e&&["blocked","unsupported"].includes(e.code)))logErr("push_on",e)}
+  paintPush()}
+$("pushBtn").addEventListener("click",()=>pushTurnOn($("pushMsg")));
+$("pushX").addEventListener("click",()=>{LS.set("pushX",1);$("pushCard").hidden=true});
+$("pushSetBtn").addEventListener("click",async e=>{if(e.target.dataset.st==="on"){try{await WEB.pushOff()}catch(_){}paintPush()}else pushTurnOn($("pushSetTxt"))});
 /* ---------- first-run tour ---------- */
 const TOUR=[
  ["One number every morning","Primed reads your sleep, heart rate, HRV and training, compares them with your own normal, and gives you a readiness score and a clear call for today.",'<span class="num" style="font-size:72px;color:var(--g);line-height:1">83</span><span style="font:700 26px Barlow,system-ui,sans-serif">Go hard</span>'],
@@ -1588,7 +1635,7 @@ async function boot(){
     if(!Object.keys(WH).length)WH=LS.get("wellhist")||{};
     if(!Object.keys(LOGS).length)LOGS=LS.get("logs")||{};
   }else{LOGS=LS.get("logs")||{};WH=LS.get("wellhist")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
-  if(WEB)setTimeout(paintInstall,800);
+  if(WEB){setTimeout(paintInstall,800);setTimeout(paintPush,900)}
   if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m&&m.device){DEV=String(m.device).replace(/^garmin\s*/i,"");paintSrc()}}).catch(()=>{});
   if(WEB&&WEB.signedIn()&&!OVER.dob&&!G.dob)setTimeout(()=>{if(!$("banner").textContent&&$("calibCard").hidden)banner("Add your birthday, weight, max HR and FTP in Profile so your scores are accurate. Garmin doesn't share them with apps.")},1500);
   load(false);

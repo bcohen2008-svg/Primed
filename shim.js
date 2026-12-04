@@ -49,6 +49,35 @@
       a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
     },
   };
+  // AI coach: same interface the app uses inside Claude (sample(messages, {onText})), answered by /api/coach.
+  const sample = async (messages, opt = {}) => {
+    try { const r = await api("/api/coach", { method: "POST", body: JSON.stringify({ messages }), signal: opt.signal }); if (opt.onText) opt.onText({ text: r.text }); return { text: r.text }; }
+    catch (e) { if (e && e.code === "http_429") throw { code: "rate_limited", text: e.message }; if (e && e.name === "AbortError") throw { code: "aborted" }; throw { code: e.code || "error", text: e.message }; }
+  };
+  // Morning notification (web push). iPhone needs iOS 16.4+ and the home-screen app.
+  const pushOK = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const u8 = (b) => { b = b.replace(/-/g, "+").replace(/_/g, "/"); while (b.length % 4) b += "="; return Uint8Array.from(atob(b), (c) => c.charCodeAt(0)); };
+  async function pushState() {
+    if (!pushOK()) return isIOS() && !standalone() ? "needs_home_screen" : "unsupported";
+    if (Notification.permission === "denied") return "blocked";
+    const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
+    return sub ? "on" : "off";
+  }
+  async function pushOn() {
+    if (!pushOK()) throw { code: "unsupported", message: isIOS() && !standalone() ? "Add Primed to your Home Screen first, then turn this on from the app." : "This browser can't show notifications." };
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") throw { code: "blocked", message: "Notifications are blocked. Allow them for Primed in your phone's Settings." };
+    const reg = await navigator.serviceWorker.register("/sw.js"); await navigator.serviceWorker.ready;
+    const { key } = await api("/api/push/key");
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) });
+    await api("/api/push/subscribe", { method: "POST", body: JSON.stringify({ subscription: sub.toJSON() }) });
+    return api("/api/push/test", { method: "POST" });
+  }
+  async function pushOff() {
+    const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
+    if (sub) { await api("/api/push/subscribe", { method: "DELETE", body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {}); await sub.unsubscribe(); }
+  }
   // Home-screen app support
   if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
   let deferred = null;
@@ -72,7 +101,7 @@
   claim();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") claim(); });
   addEventListener("focus", claim);
-  Object.assign(web, { api, me, signedIn: () => !!tok(), connect, claim, standalone, isIOS, install, canPrompt: () => !!deferred });
+  Object.assign(web, { pushState, pushOn, pushOff, api, me, signedIn: () => !!tok(), connect, claim, standalone, isIOS, install, canPrompt: () => !!deferred });
   window.PRIMED_WEB = web;
-  window.claude = { use: async (n) => { if (n === "downloads") return downloads; if (!tok()) return null; return { mcp, db, user }[n] || null; } };
+  window.claude = { use: async (n) => { if (n === "downloads") return downloads; if (!tok()) return null; return { mcp, db, user, sample }[n] || null; } };
 })();

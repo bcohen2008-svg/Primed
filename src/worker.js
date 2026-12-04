@@ -2,12 +2,14 @@
 // Garmin OAuth2 (PKCE) sign-in, Garmin push receiver, per-user app state, fault log, and a small "tool" API
 // that returns data in the same shape the Primed app already understands.
 
+import { vapid, sendPush } from "./push.js";
+
 const GARMIN_AUTH = "https://connect.garmin.com/oauth2Confirm";
 const GARMIN_TOKEN = "https://connectapi.garmin.com/di-oauth2-service/oauth/token"; // per Garmin OAuth2 PKCE spec
 const GARMIN_API = "https://apis.garmin.com";
 const SESSION_DAYS = 90;
-const APP_VERSION = "web-2";
-const ctxRef = { ctx: null };
+const APP_VERSION = "web-3";
+const ctxRef = { ctx: null, origin: "" };
 
 /* ------------------------------------------------------------------ helpers */
 const now = () => Date.now();
@@ -176,7 +178,7 @@ async function garminPush(req, env, key) {
     const r = await env.DB.prepare("SELECT id FROM users WHERE garmin_user_id = ?").bind(gid).first();
     map.set(gid, r ? r.id : null); return r ? r.id : null;
   };
-  const stmts = [];let unknown = 0;
+  const stmts = [];let unknown = 0;const slept = new Map(); // our user id -> sleep day that just arrived
   for (const [kind, items] of Object.entries(body || {})) {
     if (!Array.isArray(items)) continue;
     for (const it of items) {
@@ -191,14 +193,59 @@ async function garminPush(req, env, key) {
         stored = { summary: it.summary || {}, activityId: it.activityId, power: pb, maxHr: hr.length ? Math.max(...hr) : null };
       }
       const dev = it.deviceName || it.summary?.deviceName;
+      if (kind === "sleeps" && it.calendarDate && (it.durationInSeconds || 0) >= 3 * 3600) slept.set(uid, it.calendarDate);
       if (dev) stmts.push(env.DB.prepare("UPDATE users SET device = ? WHERE id = ?").bind(String(dev).slice(0, 60), uid));
       stmts.push(env.DB.prepare("INSERT INTO garmin_data (user_id, kind, item_id, day, json, received_at) VALUES (?,?,?,?,?,?) ON CONFLICT(user_id, kind, item_id) DO UPDATE SET day=excluded.day, json=excluded.json, received_at=excluded.received_at")
         .bind(uid, kind, itemId(kind, it.summary ? { ...it.summary, activityId: it.activityId } : it), itemDay(it), JSON.stringify(stored), now()));
     }
   }
   for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
+  if (slept.size && ctxRef.ctx) ctxRef.ctx.waitUntil(morningPings(env, slept));
   if (unknown) await logFault(env, null, "garmin_push", "unknown_user", `${unknown} item(s) for Garmin users not in Primed (kinds: ${Object.keys(body || {}).join(", ")})`);
   return json({ ok: true, stored: stmts.length });
+}
+
+/* ------------------------------------------------------------------ morning notification */
+// When last night's sleep arrives (the watch synced after waking), ping each of the user's devices once per day.
+async function pingUser(env, uid, msg, day) {
+  const subs = (await env.DB.prepare("SELECT * FROM push_subs WHERE user_id = ?").bind(uid).all()).results || [];
+  let sent = 0; const errors = [];
+  for (const s of subs) {
+    if (day && s.last_day === day) continue;
+    const r = await sendPush(env, s, msg, ctxRef.origin).catch((e) => String(e.message || e));
+    if (r === "ok") { sent++; if (day) await env.DB.prepare("UPDATE push_subs SET last_day = ? WHERE endpoint = ?").bind(day, s.endpoint).run(); }
+    else if (r === "gone") await env.DB.prepare("DELETE FROM push_subs WHERE endpoint = ?").bind(s.endpoint).run();
+    else { errors.push(r); await logFault(env, uid, "push", "push_failed", r); }
+  }
+  return { devices: subs.length, sent, errors };
+}
+async function morningPings(env, slept) {
+  for (const [uid, day] of slept) {
+    if (day < addDays(ymd(now()), -1)) continue; // an old night re-sent by Garmin: no ping
+    await pingUser(env, uid, { title: "Your Primed score is ready", body: "Open it and do the 10-second morning check to make today's call more accurate.", url: "/#today" }, day);
+  }
+}
+
+/* ------------------------------------------------------------------ AI coach (Cloudflare Workers AI, no API key) */
+const COACH_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast", COACH_PER_DAY = 40;
+async function coach(req, env, user) {
+  if (!env.AI) return err(503, "coach_off", "The coach isn't switched on yet.");
+  const day = ymd(now()), key = "coach-usage";
+  const u = await env.DB.prepare("SELECT json FROM app_state WHERE user_id = ? AND key = ?").bind(user.id, key).first();
+  const used = u ? JSON.parse(u.json) : {}; const n = used.day === day ? used.n : 0;
+  if (n >= COACH_PER_DAY) return err(429, "rate_limited", `That's ${COACH_PER_DAY} questions today. The coach is back tomorrow.`);
+  const b = await req.json().catch(() => ({}));
+  const msgs = (Array.isArray(b.messages) ? b.messages : []).filter((m) => m && ["user", "assistant"].includes(m.role)).map((m) => ({ role: m.role, content: String(m.content || "").slice(0, 12000) })).slice(-10);
+  if (!msgs.length) return err(400, "bad_request", "No question.");
+  while (msgs.reduce((x, m) => x + m.content.length, 0) > 24000 && msgs.length > 2) msgs.splice(1, 2);
+  await env.DB.prepare("INSERT INTO app_state (user_id, key, json, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, key) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at").bind(user.id, key, JSON.stringify({ day, n: n + 1 }), now()).run();
+  const sys = { role: "system", content: "You are a concise, evidence-based endurance coach. Plain text only, no markdown. Never invent numbers that aren't in the data." };
+  let out;
+  try { out = await env.AI.run(COACH_MODEL, { messages: [sys, ...msgs], max_tokens: 450, temperature: 0.4 }); }
+  catch (e) { await logFault(env, user.id, "coach", "ai_failed", String(e.message || e)); out = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", { messages: [sys, ...msgs], max_tokens: 450, temperature: 0.4 }); }
+  const text = String(out?.response || "").trim();
+  if (!text) return err(502, "empty", "The coach didn't answer. Try again.");
+  return json({ text });
 }
 
 /* ------------------------------------------------------------------ data shaping (same shape as the Garmin connector) */
@@ -306,7 +353,7 @@ async function logFault(env, uid, source, code, msg, extra = {}) {
   } catch (_) {}
 }
 function deleteUserStmts(env, uid) {
-  return ["garmin_data", "app_state", "sessions"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid))
+  return ["garmin_data", "app_state", "sessions", "push_subs"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid))
     .concat([env.DB.prepare("DELETE FROM users WHERE id = ?").bind(uid)]);
 }
 async function deleteAccount(env, user) {
@@ -322,6 +369,7 @@ async function deleteAccount(env, user) {
 export default {
   async fetch(req, env, ctx) {
     ctxRef.ctx = ctx;
+    ctxRef.origin = new URL(req.url).origin;
     const url = new URL(req.url), p = url.pathname, m = req.method;
     try {
       if (p === "/auth/garmin/start") return authStart(req, env);
@@ -371,6 +419,21 @@ export default {
           await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256(tok)).run();
           return json({ ok: true });
         }
+        if (p === "/api/coach" && m === "POST") return coach(req, env, user);
+        if (p === "/api/push/key" && m === "GET") return json({ key: (await vapid(env)).pub });
+        if (p === "/api/push/subscribe" && m === "POST") {
+          const b = await req.json().catch(() => ({})), s = b.subscription || {};
+          if (!/^https:\/\//.test(s.endpoint || "") || !s.keys?.p256dh || !s.keys?.auth) return err(400, "bad_request", "Bad subscription");
+          await env.DB.prepare("INSERT INTO push_subs (endpoint, user_id, p256dh, auth, created_at) VALUES (?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id, p256dh=excluded.p256dh, auth=excluded.auth")
+            .bind(s.endpoint, user.id, s.keys.p256dh, s.keys.auth, now()).run();
+          return json({ ok: true });
+        }
+        if (p === "/api/push/subscribe" && m === "DELETE") {
+          const b = await req.json().catch(() => ({}));
+          await env.DB.prepare("DELETE FROM push_subs WHERE user_id = ? AND endpoint = ?").bind(user.id, String(b.endpoint || "")).run();
+          return json({ ok: true });
+        }
+        if (p === "/api/push/test" && m === "POST") return json(await pingUser(env, user.id, { title: "Primed", body: "Notifications are on. You'll get one each morning when your score is ready.", url: "/#today" }));
         if (p.startsWith("/api/tool/") && m === "POST") {
           const name = p.slice(10), args = await req.json().catch(() => ({}));
           return json(await tool(env, user, name, args || {}));

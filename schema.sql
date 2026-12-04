@@ -10,3 +10,6 @@ CREATE INDEX IF NOT EXISTS faults_at ON faults(at);
 
 ALTER TABLE oauth_state ADD COLUMN link TEXT;
 CREATE TABLE IF NOT EXISTS link_sessions (link TEXT PRIMARY KEY, session TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, user_id TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at INTEGER NOT NULL, last_day TEXT);
+CREATE INDEX IF NOT EXISTS push_subs_user ON push_subs(user_id);

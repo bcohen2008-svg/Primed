@@ -13,6 +13,10 @@ binding = "DB"
 database_name = "primed"
 database_id = "3f017d41-7c67-4612-81a2-968ff0cd3a89"
 
+# Workers AI powers the coach (free daily allowance, no API key)
+[ai]
+binding = "AI"
+
 [triggers]
 crons = ["7 * * * *"]   # hourly: failsafe monitors + clean-up
 
