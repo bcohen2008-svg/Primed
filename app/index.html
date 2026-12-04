@@ -398,8 +398,9 @@ button{cursor:pointer}
 .form input,.form select{width:100%;font-weight:500}
 /* iOS draws date fields centred and wider than their box: make them behave like the other fields */
 .form input,.form select{box-sizing:border-box;max-width:100%}
-input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;text-align:left}
-input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;text-align:left;height:44px;line-height:42px;padding-top:0;padding-bottom:0}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0;line-height:42px;min-height:0}
+input[type=date]::-webkit-datetime-edit,input[type=time]::-webkit-datetime-edit{padding:0;line-height:42px}
 .wakeRow input[type=time]{display:inline-block;width:auto}
 .seg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .seg3 button[aria-pressed=true]{background:var(--st);border-color:var(--st);color:#fff}
