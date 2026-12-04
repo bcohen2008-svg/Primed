@@ -1079,7 +1079,7 @@ function garminTags(){const box=$("gTag");if(!box)return;if(WEB){box.hidden=true
 document.addEventListener("click",e=>{if(e.target&&e.target.id==="resetG"){GKEYS.forEach(k=>delete OVER[k]);recomputeP();paintProfile();rescore();saveProfile()}});
 function applyP(){const a=ageFromDob(P.dob);if(a!=null)P.age=a;if(OVER.gSleep==null)P.gSleep=Math.round(sleepBase()*4)/4;P.sleepMode=+P.sleepMode||.85;setBands()}
 const paceShow=()=>{const s=paceSec();if(!s)return"";const t=IMP()?s*1.609344:s;return`${Math.floor(t/60)}:${String(Math.round(t%60)).padStart(2,"0")}`};
-function paintProfile(){
+function paintProfile(){sportFields();
   applyP();garminTags();
   document.querySelectorAll("#sportSeg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.s===P.sport)));
   $("lKg").textContent=IMP()?"Weight (lb)":"Weight (kg)";$("lCm").textContent=IMP()?"Height (in)":"Height (cm)";$("lPace").textContent=`Threshold pace (min:sec per ${IMP()?"mile":"km"})`;
@@ -1094,7 +1094,10 @@ $("fUnits").addEventListener("change",e=>{const imp=e.target.value==="imperial",
   if(kg)$("fKg").value=(imp?kg*2.20462:kg/2.20462).toFixed(1);if(cm)$("fCm").value=(imp?cm/2.54:cm*2.54).toFixed(1);
   if(pm){const s=(+pm[1])*60+(+pm[2]),t=imp?s*1.609344:s/1.609344;$("fPace").value=`${Math.floor(t/60)}:${String(Math.round(t%60)).padStart(2,"0")}`}
   P.units=e.target.value;$("lKg").textContent=imp?"Weight (lb)":"Weight (kg)";$("lCm").textContent=imp?"Height (in)":"Height (cm)";$("lPace").textContent=`Threshold pace (min:sec per ${imp?"mile":"km"})`});
-$("sportSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;P.sport=b.dataset.s;document.querySelectorAll("#sportSeg button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))});
+// Show only the threshold fields for your sport: FTP for cycling, threshold pace for running, both for both.
+function sportFields(sp){sp=sp||P.sport||"both";const show=(id,on)=>{const l=$(id)&&$(id).closest("label");if(l)l.hidden=!on};
+  show("fFtp",sp!=="run");show("fPace",sp!=="ride");show("suFtp",sp!=="run")}
+$("sportSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;P.sport=b.dataset.s;document.querySelectorAll("#sportSeg button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));sportFields(P.sport)});
 $("saveP").addEventListener("click",async()=>{
   const n=(id,lo,hi)=>{const v=+$(id).value;return $(id).value!==""&&v>=lo&&v<=hi?v:null};
   const imp=$("fUnits").value==="imperial";
@@ -1513,11 +1516,11 @@ function tourPaint(){const[t,b,v]=TOUR[TI];$("tourT").textContent=t;$("tourB").t
 // First visit on the website: ask for the details Garmin doesn't share, before the intro tour.
 const needSetup=()=>!!WEB&&!DEMO&&!(OVER.dob||G.dob)&&!LS.get("setupLater")&&WEB.signedIn();
 function setupOpen(){const S=$("setup");if(!S.hidden)return;$("suSex").value=P.sex||"m";$("suLvl").value=P.lvl||"comp";
-  document.querySelectorAll("#suSport button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.s===(P.sport||"both"))));S.hidden=false}
+  document.querySelectorAll("#suSport button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.s===(P.sport||"both"))));sportFields();S.hidden=false}
 function setupDone(){$("setup").hidden=true;setTimeout(()=>tourOpen(false),300)}
 function tourOpen(force){if(!force&&needSetup()){setupOpen();return}if(!force&&LS.get("tour"))return;TI=0;tourPaint();$("tour").hidden=false;setTimeout(()=>$("tourNext").focus(),50)}
 function tourClose(){$("tour").hidden=true;LS.set("tour",1)}
-$("suSport").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#suSport button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))});
+$("suSport").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#suSport button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));sportFields(b.dataset.s)});
 $("suLater").addEventListener("click",()=>{LS.set("setupLater",1);setupDone()});
 $("suSave").addEventListener("click",()=>{const v=id=>$(id).value.trim(),m=$("suMsg");
   const dob=v("suDob"),kg=+v("suKg"),cm=+v("suCm"),ftp=+v("suFtp"),hr=+v("suHr"),ag=ageFromDob(dob);
