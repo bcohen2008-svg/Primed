@@ -629,7 +629,9 @@ const sd=a=>{if(a.length<2)return 0;const m=mean(a);return Math.sqrt(a.reduce((x
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const addD=(s,n)=>{const d=new Date(s+"T12:00:00");d.setDate(d.getDate()+n);return ymd(d)};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const hm=s=>{const m=Math.round(s/60);return m>=60?`${Math.floor(m/60)}h${m%60?String(m%60).padStart(2,"0"):""}`:`${m} min`};
+const hm=s=>{const m=Math.round(s/60);return m>=60?`${Math.floor(m/60)}h${m%60?" "+(m%60)+"m":""}`:`${m} min`};
+const H=h=>h==null||isNaN(h)?"–":hm(h*3600);   // hours shown as "8h 42m", never "8.7 h"
+const Hd=h=>(h>0?"+":h<0?"−":"")+H(Math.abs(h));
 const clock=min=>{min=((Math.round(min)%1440)+1440)%1440;const hh=Math.floor(min/60),mm=String(min%60).padStart(2,"0");if(typeof P!=="undefined"&&P.clock==="12")return`${(hh%12)||12}:${mm} ${hh<12?"am":"pm"}`;return`${String(hh).padStart(2,"0")}:${mm}`};
 const dayName=k=>new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short"});
 const today=ymd(new Date());
@@ -910,7 +912,7 @@ function render(r){
   $("dateL").textContent=new Date(r.last.date+"T12:00:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});
   $("syncNote").hidden=r.synced;
   // today
-  $("dials").innerHTML=dial(r.SP,"var(--sl)","Sleep",`${(r.tot/3600).toFixed(1)} of ${r.need.toFixed(1)} h`,"sleep",Math.round(r.SP*100)+"%")
+  $("dials").innerHTML=dial(r.SP,"var(--sl)","Sleep",`${H(r.tot/3600)} of ${H(r.need)}`,"sleep",Math.round(r.SP*100)+"%")
     +dial(r.body/100,bandCol(r.body),"Recovery",r.body>=67?"Primed":r.body>=34?"Maintaining":"Run down","recovery",Math.round(r.body)+"%")
     +dial(r.todayStrain/100,"var(--st)","Effort",`target ${r.noInt?BANDS[0].tt:B.tt}`,"strain",String(Math.round(r.todayStrain)),[tg[0]/100,tg[1]/100]);
   $("rScore").textContent=Math.round(r.score);
@@ -931,14 +933,14 @@ function render(r){
 // than your full need. People can add 30–60 min a night when they protect time in bed, not 2 h at once.
 function habitual(r){const k=addD(today,-30),h=r.nights.filter(n=>n.date>k).map(n=>n.sleep_hours||n.sleep_seconds/3600);return h.length?mean(h):SBP.base}
 function renderNeed(){const S=SBP;if(!S)return;const m=h=>`${h>=0?"+":"−"}${Math.round(Math.abs(h)*60)} min`;
-  const rows=[["Age "+Math.floor(ageExact()),`${S.age.toFixed(1)} h`,"middle of the recommended range"],["Level",m(S.level),{rec:"recreational",comp:"competitive",pro:"pro / elite"}[P.lvl]||""],
-    ["Training",m(S.vol),`${S.wk.toFixed(1)} h a week (last 4 weeks)`],["Your own sleep",S.freeN>=4?m(S.you):"learning",S.freeN>=4?`you sleep ${S.freeAvg.toFixed(1)} h on ${S.freeN} nights with no early alarm`:`${S.freeN} of 4 free nights so far (woke an hour+ later than usual)`]];
+  const rows=[["Age "+Math.floor(ageExact()),`${H(S.age)}`,"middle of the recommended range"],["Level",m(S.level),{rec:"recreational",comp:"competitive",pro:"pro / elite"}[P.lvl]||""],
+    ["Training",m(S.vol),`${H(S.wk)} a week (last 4 weeks)`],["Your own sleep",S.freeN>=4?m(S.you):"learning",S.freeN>=4?`you sleep ${H(S.freeAvg)} on ${S.freeN} nights with no early alarm`:`${S.freeN} of 4 free nights so far (woke an hour+ later than usual)`]];
   $("needBox").innerHTML=rows.map(([a,b,c])=>`<div class="wk" style="padding:6px 0;border-top:1px solid var(--line)"><div><b>${a}</b><div class="small mute">${esc(c)}</div></div><span class="num" style="font-size:20px">${b}</span></div>`).join("")
-   +`<div class="wk" style="padding:8px 0 0;border-top:1px solid var(--line)"><b>Base need</b><span class="num" style="font-size:28px;color:var(--sl)">${hm(S.base*3600)}</span></div><div class="small mute">${S.capped?`Capped at ${S.top} h, the top of the range for your age. `:""}Each night adds effort above 50 and sleep debt on top of this.</div>`}
+   +`<div class="wk" style="padding:8px 0 0;border-top:1px solid var(--line)"><b>Base need</b><span class="num" style="font-size:28px;color:var(--sl)">${hm(S.base*3600)}</span></div><div class="small mute">${S.capped?`Capped at ${H(S.top)}, the top of the range for your age. `:""}Each night adds effort above 50 and sleep debt on top of this.</div>`}
 function renderSleep(r){renderNeed();
   const L=r.last,T=r.tot+r.aw;
   $("sleepRing").innerHTML=ringSVG(r.SP,"var(--sl)",Math.round(r.SP*100)+"%","sleep score");
-  $("sleepHero").innerHTML=`<div class="num" style="font-size:clamp(28px,8vw,44px);line-height:1.05">${hm(r.tot)}</div><div class="mute">asleep of ${r.need.toFixed(1)} h needed</div><div class="small" style="margin-top:6px">${clock(minsOf(L.sleep_start))} → ${clock(minsOf(L.sleep_end))}</div>`;
+  $("sleepHero").innerHTML=`<div class="num" style="font-size:clamp(28px,8vw,44px);line-height:1.05">${hm(r.tot)}</div><div class="mute">asleep of ${H(r.need)} needed</div><div class="small" style="margin-top:6px">${clock(minsOf(L.sleep_start))} → ${clock(minsOf(L.sleep_end))}</div>`;
   const seg=[["Deep",L.deep_sleep_seconds,"#3f51e6"],["REM",L.rem_sleep_seconds,"#2ad1b6"],["Light",L.light_sleep_seconds,"#c4ccff"],["Awake",r.aw,"#f0a54a"]];
   $("stages").innerHTML=seg.map(([,v,c])=>`<span style="width:${(v||0)/T*100}%;background:${c}"></span>`).join("");
   $("stageLeg").innerHTML=seg.map(([n,v,c])=>`<span><i style="background:${c}"></i>${n} ${hm(v||0)}</span>`).join("");
@@ -953,7 +955,7 @@ function renderGoals(r){
   const now=new Date(today+"T12:00:00"),dow=(now.getDay()+6)%7,start=addD(today,-dow);
   const nights=r.nights.filter(n=>n.date>start&&n.date<=today),sl=nights.length?mean(nights.map(n=>n.sleep_hours||n.sleep_seconds/3600)):null;
   const acts=r.acts.filter(a=>a.day>=start&&a.day<=today),tr=acts.filter(a=>!/strength/i.test(a.type||"")).reduce((s,a)=>s+a.min,0)/60,st=acts.filter(a=>/strength/i.test(a.type||"")).reduce((s,a)=>s+a.min,0);
-  const rows=[["Sleep",sl==null?0:sl/P.gSleep,sl==null?"–":`${sl.toFixed(1)} of ${P.gSleep} h avg`,"var(--sl)"],["Training",tr/P.gTrain,`${tr.toFixed(1)} of ${P.gTrain} h`,"var(--st)"],["Strength",P.gStr?st/P.gStr:0,`${Math.round(st)} of ${P.gStr} min`,"var(--g)"]];
+  const rows=[["Sleep",sl==null?0:sl/P.gSleep,sl==null?"–":`${H(sl)} of ${H(P.gSleep)} avg`,"var(--sl)"],["Training",tr/P.gTrain,`${H(tr)} of ${H(P.gTrain)}`,"var(--st)"],["Strength",P.gStr?st/P.gStr:0,`${Math.round(st)} of ${P.gStr} min`,"var(--g)"]];
   $("goals").innerHTML=rows.map(([n,p,t,c])=>`<div class="brow" style="grid-template-columns:5.5em minmax(0,1fr) auto"><span>${n}</span><div class="meter"><span style="width:${clamp(p*100,0,100)}%;background:${c}"></span></div><span class="small" style="text-align:right;white-space:nowrap">${t}${p>=1?" ✓":""}</span></div>`).join("")+`<div class="small mute">Week started ${new Date(start+"T12:00:00").toLocaleDateString(undefined,{weekday:"long"})}. Set goals in Profile.</div>`;
 }
 function renderPlanner(){
@@ -963,9 +965,9 @@ function renderPlanner(){
   const needT=Math.min(sleepBase()+Math.max(0,r.todayStrain-50)/60+r.debt,SBP.top+.5),hab=habitual(r);
   const real=Math.min(needT,hab+1),hrs={1:needT,.85:real,.7:Math.min(real,SBP.lo)};
   const bed=p=>wakeMin-hrs[p]*60-r.awakeAvg-15;
-  $("planner").innerHTML=[["Full need",1],["Realistic",.85],["Minimum",.7]].map(([n,p])=>`<div style="${+P.sleepMode===p?"border-color:var(--sl);box-shadow:0 0 0 1px var(--sl) inset":"box-shadow:none;border-color:var(--line)"}"><span class="small">${n}${+P.sleepMode===p?" · your goal":""}</span><b>${clock(bed(p))}</b><span class="small mute">${hrs[p].toFixed(1)} h</span></div>`).join("");
-  $("plannerNote").textContent=`Tonight you need ${needT.toFixed(1)} h: ${sleepBase().toFixed(1)} h base (your age, level, training and own sleep)${r.todayStrain>50?` + ${Math.round(r.todayStrain-50)} min for today's effort`:""}${r.debt>1/12?` + ${Math.round(r.debt*60)} min of sleep debt`:""}. ${real<needT-.05?` You've averaged ${hab.toFixed(1)} h over the last 30 days, so the realistic goal is ${real.toFixed(1)} h tonight (+${Math.round((real-hab)*60)} min); keep adding a little each night until you reach your need.`:""} Bedtimes include your usual ${Math.round(r.awakeAvg)} min awake and 15 min to fall asleep.`;
-  const sm=[1,.85,.7].includes(+P.sleepMode)?+P.sleepMode:.85;$("bedTime").textContent=clock(bed(sm));$("bedSub").textContent=`${hrs[sm].toFixed(1)} h of sleep (${sm===1?"full need":sm===.85?"realistic":"minimum"}), waking ${clock(wakeMin)}`;
+  $("planner").innerHTML=[["Full need",1],["Realistic",.85],["Minimum",.7]].map(([n,p])=>`<div style="${+P.sleepMode===p?"border-color:var(--sl);box-shadow:0 0 0 1px var(--sl) inset":"box-shadow:none;border-color:var(--line)"}"><span class="small">${n}${+P.sleepMode===p?" · your goal":""}</span><b>${clock(bed(p))}</b><span class="small mute">${H(hrs[p])}</span></div>`).join("");
+  $("plannerNote").textContent=`Tonight you need ${H(needT)}: ${H(sleepBase())} base (your age, level, training and own sleep)${r.todayStrain>50?` + ${Math.round(r.todayStrain-50)} min for today's effort`:""}${r.debt>1/12?` + ${Math.round(r.debt*60)} min of sleep debt`:""}. ${real<needT-.05?` You've averaged ${H(hab)} over the last 30 days, so the realistic goal is ${H(real)} tonight (+${Math.round((real-hab)*60)} min); keep adding a little each night until you reach your need.`:""} Bedtimes include your usual ${Math.round(r.awakeAvg)} min awake and 15 min to fall asleep.`;
+  const sm=[1,.85,.7].includes(+P.sleepMode)?+P.sleepMode:.85;$("bedTime").textContent=clock(bed(sm));$("bedSub").textContent=`${H(hrs[sm])} of sleep (${sm===1?"full need":sm===.85?"realistic":"minimum"}), waking ${clock(wakeMin)}`;
 }
 function renderRecovery(r){
   $("recRing").innerHTML=ringSVG(r.body/100,bandCol(r.body),Math.round(r.body)+"%","recovery");
@@ -1059,9 +1061,9 @@ function renderTrends(){
   $("trendCharts").innerHTML=(nR<3?'<div class="small mute" style="margin-bottom:10px">Readiness and morning-check history fill in from the days you open the app.</div>':"")+rows.map(([n,c,a,f])=>`<div class="trow"><div class="h"><b>${n}</b><span class="mute">avg ${a==null?"–":f(a)}</span></div><div class="cols">${c.join("")}</div></div>`).join("")
     +`<div class="small mute">${esc(new Date(d[0].date+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"}))} – today</div>`;
   const wk=r.days.slice(-7),pw=r.days.slice(-14,-7),av=(a,k)=>{const v=a.map(x=>x[k]).filter(x=>x!=null);return v.length?mean(v):null};
-  $("cmp").innerHTML=[["Recovery","body",v=>Math.round(v)+"%",1],["Effort","strain",v=>Math.round(v),null],["Sleep","sleep",v=>v.toFixed(1)+" h",1],["HRV","hrv",v=>Math.round(v)+" ms",1]].map(([n,k,f,goodUp])=>{const a=av(wk,k),b=av(pw,k);if(a==null)return"";
+  $("cmp").innerHTML=[["Recovery","body",v=>Math.round(v)+"%",1],["Effort","strain",v=>Math.round(v),null],["Sleep","sleep",v=>H(v),1],["HRV","hrv",v=>Math.round(v)+" ms",1]].map(([n,k,f,goodUp])=>{const a=av(wk,k),b=av(pw,k);if(a==null)return"";
     const dl=b==null?null:a-b,cls=dl==null||goodUp==null||Math.abs(dl)<1e-9?"":(dl>0)===!!goodUp?"up":"dn";
-    return mcard([n,f(a),`<span class="${cls}">${dl==null?"no data last week":`${dl>0?"+":""}${k==="sleep"?dl.toFixed(1)+" h":k==="strain"?Math.round(dl):Math.round(dl)+(k==="hrv"?" ms":" pts")}`}</span>`])}).join("");
+    return mcard([n,f(a),`<span class="${cls}">${dl==null?"no data last week":`${dl>0?"+":""}${k==="sleep"?H(dl):k==="strain"?Math.round(dl):Math.round(dl)+(k==="hrv"?" ms":" pts")}`}</span>`])}).join("");
 }
 function renderPlan(r){
   const Pl=(DATA.plan||[]).slice().sort((x,y)=>x.date<y.date?-1:1);
@@ -1151,7 +1153,7 @@ function info(k){
    wellness:["Morning check","How you feel: freshness, muscles, stress and motivation, 1–5 each. Research shows how athletes feel tracks training load as well as or better than many sensors.",r.well==null?"Not done today.":`${Math.round(r.well)} today.${r.lowItem?" One item was 2 or lower, so the call dropped one level.":""}`,"Do it every morning before looking at the numbers, so they don't bias you."],
    load:["Load","Whether your recent training has worn off. The lower of: how much of your recovery time from recent sessions has passed, and your acute vs chronic load balance.",`${Math.round(r.loadS)} today. ${r.rem===0?"Fully recovered from recent sessions.":`About ${Math.round(r.rem)} h of recovery left.`}`,"Low load score = save intensity for later."],
    target:["Effort target","How much total effort fits today, based on the colour.",`Today: ${r.noInt?BANDS[0].tt:B.tt}. You're at ${Math.round(r.todayStrain)}.`,`Green ${BANDS[2].tt} · yellow ${BANDS[1].tt} · red ${BANDS[0].tt}. Stop adding effort once you reach the top.`],
-   sleep:["Sleep score",`Hours slept compared with what you needed. Your need starts from a base for your age and training level (${sleepBase().toFixed(1)} h for you), then goes up after high-effort days and when you carry sleep debt.`,`${Math.round(r.SP*100)}%: ${(r.tot/3600).toFixed(1)} h of ${r.need.toFixed(1)} h needed.`,"85%+ is good. Below 70% hurts tomorrow's recovery: use the sleep planner tonight."],
+   sleep:["Sleep score",`Hours slept compared with what you needed. Your need starts from a base for your age and training level (${H(sleepBase())} for you), then goes up after high-effort days and when you carry sleep debt.`,`${Math.round(r.SP*100)}%: ${H((r.tot/3600))} of ${H(r.need)} needed.`,"85%+ is good. Below 70% hurts tomorrow's recovery: use the sleep planner tonight."],
    strain:["Effort","How much load you put on your body today, 0–100. Rides use power, runs use pace (if your threshold pace is set), everything else uses heart rate, plus a little for daily life. It's logarithmic: each point is harder to earn.",`${Math.round(r.todayStrain)} today, target ${r.noInt?BANDS[0].tt:B.tt}.`,"Under 45 light · 45–65 moderate · 65–85 hard · 85+ all out."],
    hrv:r.useHRV?["HRV","Heart rate variability: tiny changes in time between heartbeats overnight. Higher than your normal usually means your nervous system has recovered; lower means stress, fatigue or illness.",`${Math.round(r.hrv)} ms vs your normal ${Math.round(r.hrvBase)} ms (${sd(r.zt)}).`,"Compare only with yourself. One low night is noise; several low nights is a signal."]:["HRV","Heart rate variability. Your watch doesn't record it overnight, so Recovery uses resting HR (50%), sleep (30%), breathing (10%) and bedtime regularity (10%) instead.","Not recorded.","Scores still work, but HRV-capable watches catch fatigue a little earlier."],
    hrv7:["7-day HRV","Your HRV averaged over the last 7 nights, against your normal band (± 0.5 SD). It filters out single-night noise and shows the real trend.",`${sd(r.z7)} · ${Math.abs(r.z7)<=0.5?"inside your normal band":r.z7>0?"above your band":"below your band"}.`,"Below the band for 3+ days → cut the week's volume. Rising with steady values → you're adapting."],
@@ -1262,7 +1264,7 @@ function ageModel(r,win){
   add("a_vo2","VO2max",`${voUse.toFixed(0)} ml/kg/min`,Math.pow(.87,clamp((voUse-vo2Ref())/3.5,-3,3)),vo==null?"estimated from heart rate":`typical for your age ≈ ${vo2Ref()}`,"fit");
   add("a_rhr","Resting heart rate",`${rest.toFixed(0)} bpm`,Math.pow(1.09,(rest-70)/10),"typical ≈ 70 bpm","gen");
   const shr=sleepH<6?1.12+(6-sleepH)*.08:sleepH<7?1+(7-sleepH)*.12:sleepH<=9.5?1:1+Math.min(.3,(sleepH-9.5)*.3);
-  add("a_sleep","Sleep duration",`${sleepH.toFixed(1)} h/night`,shr,"7–9 h is the low-risk range","gen");
+  add("a_sleep","Sleep duration",`${H(sleepH)}/night`,shr,"7–9 h is the low-risk range","gen");
   const regSD=(onSD+wkSD)/2;add("a_reg","Sleep regularity",`±${Math.round(regSD)} min`,interp(regSD,REG),"spread of bed and wake times","gen");
   const actSteps=steps==null?null:interp(steps,STEPS)/.60, actMod=interp(mod,MOD)/interp(100,MOD);
   const useSteps=actSteps!=null&&actSteps<actMod;
@@ -1311,8 +1313,8 @@ function renderWeek(){
     <div class="rgrid">${[[w.rec==null?0:w.rec/100,bandCol(w.rec),w.rec==null?"–":Math.round(w.rec)+"%","Recovery"],[w.sp||0,"#2ad1b6",w.sp==null?"–":Math.round(w.sp*100)+"%","Sleep"],[(w.strain||0)/100,"#ff7a45",w.strain==null?"–":String(Math.round(w.strain)),"Effort"]].map(([p,c,b,l])=>dial(p,c,l,"weekly average","week",b)).join("")}</div>
     <div class="small mute">Recovery by day</div><div class="dots">${w.cols.map((c,i)=>`<i style="background:${c}" title="${w.days[i].date}"></i>`).join("")}</div>
     <div class="rows" style="margin-top:14px">
-      <div><span class="mute">Training</span><b>${w.hours.toFixed(1)} h · ${w.n} sessions</b></div>
-      <div><span class="mute">Avg sleep</span><b>${w.sleep==null?"–":w.sleep.toFixed(1)+" h"}</b></div>
+      <div><span class="mute">Training</span><b>${H(w.hours)} · ${w.n} sessions</b></div>
+      <div><span class="mute">Avg sleep</span><b>${w.sleep==null?"–":H(w.sleep)}</b></div>
       <div><span class="mute">HRV</span><b>${w.hrv==null?"–":Math.round(w.hrv)+" ms"} <span class="${w.hrvD>0?"up":w.hrvD<0?"dn":""}">${w.hrvD==null?"":(w.hrvD>0?"▲ ":"▼ ")+Math.abs(Math.round(w.hrvD))}</span></b></div>
       <div><span class="mute">Green days</span><b>${w.greens} of 7</b></div>
       <div><span class="mute">Best day</span><b>${w.best?new Date(w.best.date+"T12:00:00").toLocaleDateString(undefined,{weekday:"long"})+" · "+Math.round(w.best.body)+"%":"–"}</b></div>
@@ -1334,7 +1336,7 @@ async function saveReport(){
   rings.forEach(([p,col,b,l],i)=>{const y=380+i*105;T(l,80,y,"700 30px Barlow","#eef2f6");T(b,1000,y,"700 64px 'Barlow Condensed'",col,"right");
     x.fillStyle="#202b42";x.beginPath();x.roundRect?x.roundRect(80,y+22,920,18,9):x.rect(80,y+22,920,18);x.fill();x.fillStyle=col;x.beginPath();x.roundRect?x.roundRect(80,y+22,920*Math.max(.01,Math.min(1,p)),18,9):x.rect(80,y+22,920*Math.max(.01,Math.min(1,p)),18);x.fill()});
   T("Recovery by day",80,740,"500 30px Barlow","#8b96a5");w.cols.forEach((col,i)=>{x.fillStyle=col;const X=80+i*(920/7);x.beginPath();x.roundRect?x.roundRect(X,765,920/7-14,22,11):x.rect(X,765,920/7-14,22);x.fill()});
-  const rows=[["Training",`${w.hours.toFixed(1)} h · ${w.n} sessions`],["Avg sleep",w.sleep==null?"–":w.sleep.toFixed(1)+" h"],["HRV",(w.hrv==null?"–":Math.round(w.hrv)+" ms")+(w.hrvD==null?"":(w.hrvD>0?"  ▲ ":"  ▼ ")+Math.abs(Math.round(w.hrvD)))],["Green days",`${w.greens} of 7`]];
+  const rows=[["Training",`${H(w.hours)} · ${w.n} sessions`],["Avg sleep",w.sleep==null?"–":H(w.sleep)],["HRV",(w.hrv==null?"–":Math.round(w.hrv)+" ms")+(w.hrvD==null?"":(w.hrvD>0?"  ▲ ":"  ▼ ")+Math.abs(Math.round(w.hrvD)))],["Green days",`${w.greens} of 7`]];
   rows.forEach(([a,b],i)=>{const Y=880+i*78;x.fillStyle="#232a34";x.fillRect(80,Y-50,920,2);T(a,80,Y,"500 34px Barlow","#8b96a5");T(b,1000,Y,"700 40px 'Barlow Condensed'","#eef2f6","right")});
   x.fillStyle="#12161c";x.beginPath();x.roundRect?x.roundRect(80,1180,920,110,24):x.rect(80,1180,920,110);x.fill();
   const words=w.line.split(" ");let line="",Y=1225;x.font="500 32px Barlow";x.fillStyle="#eef2f6";x.textAlign="left";
