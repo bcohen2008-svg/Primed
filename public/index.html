@@ -250,6 +250,11 @@ button{cursor:pointer}
   <div class="card" data-i="sleep"><div class="hero"><svg id="sleepRing" viewBox="0 0 110 110" aria-hidden="true"></svg><div id="sleepHero"></div></div>
     <div class="stack" id="stages"></div><div class="legend" id="stageLeg"></div></div>
   <div class="card"><h2>Last night</h2><div class="grid" id="sleepGrid"></div></div>
+  <div class="card"><h2 data-i="naps">Naps</h2><div id="napList"></div>
+    <div class="wakeRow" style="margin-top:10px;flex-wrap:wrap;gap:8px"><label for="napStart">Started</label><input type="time" id="napStart"><select id="napDay" style="width:auto"><option value="0">Today</option><option value="-1">Yesterday</option></select></div>
+    <div class="seg" id="napLen" style="margin-top:8px"><button type="button" data-v="10">10 min</button><button type="button" data-v="20">20 min</button><button type="button" data-v="30">30 min</button><button type="button" data-v="45">45 min</button><button type="button" data-v="60">60 min</button><button type="button" data-v="90">90 min</button></div>
+    <div class="wakeRow" style="margin-top:8px"><label for="napMins">or minutes</label><input type="number" id="napMins" min="5" max="240" inputmode="numeric" style="width:6em"></div>
+    <button type="button" class="primary" id="napAdd" style="width:100%;margin-top:10px">Add nap</button><div class="small" id="napMsg" style="margin-top:6px"></div></div>
   <div class="card"><h2 data-i="sleepneed">Your sleep need</h2><div id="needBox"></div></div>
   <div class="card"><h2 data-i="planner">Sleep planner · tonight</h2>
     <div class="wakeRow"><label for="wake">Wake up at</label><input type="time" id="wake" value="07:00"><span class="small mute" id="wakeNote"></span></div>
@@ -445,7 +450,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <li><b>Illness early warning</b>: resting HR ≥ +3 bpm (and 1.5 SD), breathing ≥ +1/min (and 1.5 SD), HRV ≤ −1.5 SD, blood oxygen ≥ 2% below normal. Two or more signals with one the night before (or three at once) = Warning, a hard stop. Two signals, or one on two nights running = Watch.</li>
       <li><b>Readiness</b> = 65% Body + 20% Wellness + 15% Load. In the first week Wellness counts 40% (Body 45%), easing to 20% by week 4. After 7 check-ins, half of Wellness compares today with your usual answers. Without a morning check: 80% Body + 20% Load. Any morning-check item at 2 or lower drops one level.</li>
       <li><b>Recovery (Body, 1–99)</b>: Z = 0.55·HRV + 0.20·resting HR (lower is better) + 0.15·sleep score + 0.05·breathing rate (lower is better) + 0.05·bedtime regularity. HRV = half last night's ln-HRV z-score, half the 7-day average's, against the previous 28 nights. Recovery = 1 + 98/(1+e^−(1.46Z+0.33)). Your normal ≈ 58.</li>
-      <li><b>Sleep Need</b> = personal base + 1 min per point of the previous day's effort above 50 + sleep debt − naps. Base = National Sleep Foundation midpoint for your age (about 9 h at 17 and under, easing to 8 h by 22, 8 h to 64, 7.5 h from 70) + level (competitive +10 min, pro +20 min) + 4 min per weekly training hour above 5 (max +30 min) + half the gap to how long you sleep on free nights (no early alarm, needs 4+, max ±45 min), kept inside your age range. Debt is a 7-night running balance (fades 25% a night, extra sleep pays it back); half is added, max 1 h.</li>
+      <li><b>Sleep Need</b> = personal base + 1 min per point of the previous day's effort above 50 + sleep debt − naps (logged naps, up to 90 min). Base = National Sleep Foundation midpoint for your age (about 9 h at 17 and under, easing to 8 h by 22, 8 h to 64, 7.5 h from 70) + level (competitive +10 min, pro +20 min) + 4 min per weekly training hour above 5 (max +30 min) + half the gap to how long you sleep on free nights (no early alarm, needs 4+, max ±45 min), kept inside your age range. Debt is a 7-night running balance (fades 25% a night, extra sleep pays it back); half is added, max 1 h.</li>
       <li><b>Load</b> = the lower of the recovery model (time to recover from recent sessions) and the acute:chronic load score.</li>
       <li><b>Effort</b> = 100·(1 − e^(−load/160)). Rides with power: load = 2 × TSS from NP and FTP. Runs with a threshold pace set: load = 2 × rTSS from pace. Everything else: heart-rate TRIMP (+1.3/min for strength). +30 for daily life.</li>
       <li><b>Planned workouts</b>: intensity from power vs FTP, pace vs threshold pace, or HR vs zones. Verdicts follow the day's colour and hard stops.</li>
@@ -646,7 +651,7 @@ const IMP=()=>P.units==="imperial";
 const paceSec=()=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(P.pace||"").trim());return m?(+m[1])*60+(+m[2]):null};
 const thrSpeed=()=>{const s=paceSec();return s?1000/s:null};
 const Q=[["fatigue","Freshness"],["soreness","Muscles"],["stress","Stress (5 = calm)"],["motivation","Motivation"]];
-let W={fatigue:0,soreness:0,stress:0,motivation:0}, WH={}, ILL="none", DATA=null, db=null, lastSaved="", R=null, TN=7, WAKE=null, HIST=[], DEMO=false;
+let W={fatigue:0,soreness:0,stress:0,motivation:0}, WH={}, NAPS={}, ILL="none", DATA=null, db=null, lastSaved="", R=null, TN=7, WAKE=null, HIST=[], DEMO=false;
 
 /* ---------- routing ---------- */
 const VIEWS=["today","sleep","recovery","strain","trends","profile","welcome","week","age","coach"];
@@ -739,6 +744,19 @@ function sleepNeedParts(nights,acts){const R0=ageRange(),lv={rec:0,comp:10/60,pr
   return{age:R0.mid,level:lv,vol,wk,you,freeN,freeAvg,base,lo:R0.lo,top:R0.top,capped:raw>R0.top+.01}}
 let SBP=null;
 function sleepBase(){return SBP?SBP.base:sleepNeedParts(null,null).base}
+// Naps (logged by hand). They count toward the next night's need and debt (24-h sleep: Lovato & Lack 2010),
+// up to 90 min of credit. A nap today also adds to today's sleep score, since it makes up part of last night's
+// shortfall for this afternoon's session (Milner & Cote 2009; Dutheil 2021 meta-analysis on naps and performance).
+const hhmm=t=>{const[a,b]=String(t||"0:0").split(":").map(Number);return(a||0)*60+(b||0)};
+const napMin=day=>(NAPS[day]||[]).reduce((a,n)=>a+(+n.m||0),0);
+const napCredit=day=>Math.min(1.5,napMin(day)/60);
+// Grogginess after waking (sleep inertia, Tassi & Muzet 2000; Brooks & Lack 2006): short naps stay in light sleep,
+// 30–60 min ones often end in deep sleep, ~90 min completes a cycle.
+function inertia(m){return m<=20?{min:5,t:"Little grogginess: alert again within about 5–10 min. The best length for a quick boost."}
+  :m<=60?{min:30,t:"You may wake from deep sleep: expect 15–30 min of grogginess before you feel sharp. Keep naps to 20 min or go for a full 90."}
+  :m<=80?{min:30,t:"Likely woke from deep sleep: up to 30 min of grogginess. A full 90-min cycle usually feels better than this length."}
+  :m<=100?{min:15,t:"About one full sleep cycle: usually only 10–15 min of grogginess, and it pays back real sleep."}
+  :{min:30,t:"A long nap: 20–30 min of grogginess, and it can make falling asleep tonight harder."}}
 function engine(d){
   // Watches without overnight HRV still get a score from resting HR, sleep, breathing and regularity.
   const all=(d.sleep||[]).filter(n=>n.resting_heart_rate_bpm&&(n.sleep_seconds||n.sleep_hours)).sort((a,b)=>a.date<b.date?-1:1);
@@ -763,8 +781,10 @@ function engine(d){
   // needs several recovery nights: Banks 2010, Yamazaki 2021). Half the balance is added to the next night's
   // need, at most 1 h: one long night can't repay it all, and a planner asking for 11 h helps nobody.
   SBP=sleepNeedParts(nights,acts);const SB=SBP.base;let bal=0,debt=0;const need=[],SP=[],debtAfter=[];
-  nights.forEach((n,i)=>{const base=SB+Math.max(0,strainDay(addD(n.date,-1))-50)/60-(n.nap_seconds||0)/3600;const nd=Math.min(base+debt,SBP.top+.5);   // never ask for more than the top of the age range + 30 min
+  nights.forEach((n,i)=>{const base=SB+Math.max(0,strainDay(addD(n.date,-1))-50)/60-Math.max(napCredit(addD(n.date,-1)),(n.nap_seconds||0)/3600);const nd=Math.min(base+debt,SBP.top+.5);   // never ask for more than the top of the age range + 30 min
     const got=n.sleep_hours||n.sleep_seconds/3600;need[i]=nd;SP[i]=Math.min(1,got/nd);bal=Math.max(0,0.75*bal+base-got);debt=Math.min(1,0.5*bal);debtAfter[i]=debt});
+  const napT=nights.length&&nights[nights.length-1].date===today?napCredit(today):0;   // today's nap boosts today's sleep score
+  if(napT){const i=nights.length-1,got=nights[i].sleep_hours||nights[i].sleep_seconds/3600;SP[i]=Math.min(1,(got+napT)/need[i])}
   const bodyAt=i=>{
     const prev=nights.slice(Math.max(0,i-28),i),nb=prev.length,b=nb>=3?prev:nights.slice(0,i+1);   // <3 nights: today joins its own baseline
     const bl=(v,pS)=>{const n=Math.max(0,v.length-1),x=v.length>1?sd(v):0;return Math.sqrt((n*x*x+7*pS*pS)/(n+7))};   // own spread blended with typical spread
@@ -840,7 +860,7 @@ function engine(d){
     {l:"Breathing",v:B.rT,u:"/min",lo:B.rv.length?mean(B.rv)-Math.max(0.7,1.5*sd(B.rv)):null,hi:B.rv.length?mean(B.rv)+Math.max(0.7,1.5*sd(B.rv)):null},
     {l:"Blood oxygen",v:last.avg_spo2_percent,u:"%",lo:spo.length?Math.min(95,mean(spo)-1.5*Math.max(0.7,sd(spo))):null,hi:100}];
   return{last,score,band,body:B.body,well,loadS,recPct,rem,ratio,gates,noInt,flags,zt:B.zt,z7:B.z7,cv7,cvU,rhr,rM:B.rM,SP:SP[N],need:need[N],debt:debtAfter[N],
-    onSD:B.onSD,respT:B.rT,respD,hrv:useHRV?last.avg_overnight_hrv:null,hrvBase:useHRV?Math.exp(B.m):null,useHRV,base:B.base,calib:B.base<28,early:B.early,ww,wellRaw,wellMine,wN:wPast.length,ill,strainDay,todayStrain:strainDay(today),nights,ln,m:B.m,s:B.s,lowItem,
+    onSD:B.onSD,respT:B.rT,respD,hrv:useHRV?last.avg_overnight_hrv:null,hrvBase:useHRV?Math.exp(B.m):null,useHRV,base:B.base,calib:B.base<28,early:B.early,ww,wellRaw,wellMine,wN:wPast.length,ill,strainDay,todayStrain:strainDay(today),nights,ln,m:B.m,s:B.s,lowItem,napT,
     cycle:B.cp,synced:last.date===today,acts,cal:{base,exK,gK},eff,restor,consist,awakeAvg,wakeMed,days,health,tot,aw};
 }
 
@@ -937,10 +957,10 @@ function renderNeed(){const S=SBP;if(!S)return;const m=h=>`${h>=0?"+":"−"}${Ma
     ["Training",m(S.vol),`${H(S.wk)} a week (last 4 weeks)`],["Your own sleep",S.freeN>=4?m(S.you):"learning",S.freeN>=4?`you sleep ${H(S.freeAvg)} on ${S.freeN} nights with no early alarm`:`${S.freeN} of 4 free nights so far (woke an hour+ later than usual)`]];
   $("needBox").innerHTML=rows.map(([a,b,c])=>`<div class="wk" style="padding:6px 0;border-top:1px solid var(--line)"><div><b>${a}</b><div class="small mute">${esc(c)}</div></div><span class="num" style="font-size:20px">${b}</span></div>`).join("")
    +`<div class="wk" style="padding:8px 0 0;border-top:1px solid var(--line)"><b>Base need</b><span class="num" style="font-size:28px;color:var(--sl)">${hm(S.base*3600)}</span></div><div class="small mute">${S.capped?`Capped at ${H(S.top)}, the top of the range for your age. `:""}Each night adds effort above 50 and sleep debt on top of this.</div>`}
-function renderSleep(r){renderNeed();
+function renderSleep(r){renderNeed();renderNaps();
   const L=r.last,T=r.tot+r.aw;
   $("sleepRing").innerHTML=ringSVG(r.SP,"var(--sl)",Math.round(r.SP*100)+"%","sleep score");
-  $("sleepHero").innerHTML=`<div class="num" style="font-size:clamp(28px,8vw,44px);line-height:1.05">${hm(r.tot)}</div><div class="mute">asleep of ${H(r.need)} needed</div><div class="small" style="margin-top:6px">${clock(minsOf(L.sleep_start))} → ${clock(minsOf(L.sleep_end))}</div>`;
+  $("sleepHero").innerHTML=`<div class="num" style="font-size:clamp(28px,8vw,44px);line-height:1.05">${hm(r.tot)}</div><div class="mute">asleep of ${H(r.need)} needed${r.napT?` · + ${H(r.napT)} nap today`:""}</div><div class="small" style="margin-top:6px">${clock(minsOf(L.sleep_start))} → ${clock(minsOf(L.sleep_end))}</div>`;
   const seg=[["Deep",L.deep_sleep_seconds,"#3f51e6"],["REM",L.rem_sleep_seconds,"#2ad1b6"],["Light",L.light_sleep_seconds,"#c4ccff"],["Awake",r.aw,"#f0a54a"]];
   $("stages").innerHTML=seg.map(([,v,c])=>`<span style="width:${(v||0)/T*100}%;background:${c}"></span>`).join("");
   $("stageLeg").innerHTML=seg.map(([n,v,c])=>`<span><i style="background:${c}"></i>${n} ${hm(v||0)}</span>`).join("");
@@ -962,12 +982,14 @@ function renderPlanner(){
   const r=R;if(!r)return;
   const wakeMin=WAKE!=null?WAKE:(GARMIN_WAKE??r.wakeMed);if(WAKE==null)$("wake").value=clock(wakeMin);
   $("wakeNote").textContent=WAKE==null?(GARMIN_WAKE!=null?"from your Garmin sleep schedule":"your usual wake time"):"";
-  const needT=Math.min(sleepBase()+Math.max(0,r.todayStrain-50)/60+r.debt,SBP.top+.5),hab=habitual(r);
+  const napTd=napCredit(today),needT=Math.max(SBP.lo-1,Math.min(sleepBase()+Math.max(0,r.todayStrain-50)/60+r.debt,SBP.top+.5)-napTd),hab=habitual(r);
   const real=Math.min(needT,hab+1),hrs={1:needT,.85:real,.7:Math.min(real,SBP.lo)};
   const bed=p=>wakeMin-hrs[p]*60-r.awakeAvg-15;
   $("planner").innerHTML=[["Full need",1],["Realistic",.85],["Minimum",.7]].map(([n,p])=>`<div style="${+P.sleepMode===p?"border-color:var(--sl);box-shadow:0 0 0 1px var(--sl) inset":"box-shadow:none;border-color:var(--line)"}"><span class="small">${n}${+P.sleepMode===p?" · your goal":""}</span><b>${clock(bed(p))}</b><span class="small mute">${H(hrs[p])}</span></div>`).join("");
-  $("plannerNote").textContent=`Tonight you need ${H(needT)}: ${H(sleepBase())} base (your age, level, training and own sleep)${r.todayStrain>50?` + ${Math.round(r.todayStrain-50)} min for today's effort`:""}${r.debt>1/12?` + ${Math.round(r.debt*60)} min of sleep debt`:""}. ${real<needT-.05?` You've averaged ${H(hab)} over the last 30 days, so the realistic goal is ${H(real)} tonight (+${Math.round((real-hab)*60)} min); keep adding a little each night until you reach your need.`:""} Bedtimes include your usual ${Math.round(r.awakeAvg)} min awake and 15 min to fall asleep.`;
-  const sm=[1,.85,.7].includes(+P.sleepMode)?+P.sleepMode:.85;$("bedTime").textContent=clock(bed(sm));$("bedSub").textContent=`${H(hrs[sm])} of sleep (${sm===1?"full need":sm===.85?"realistic":"minimum"}), waking ${clock(wakeMin)}`;
+  $("plannerNote").textContent=`Tonight you need ${H(needT)}: ${H(sleepBase())} base (your age, level, training and own sleep)${r.todayStrain>50?` + ${Math.round(r.todayStrain-50)} min for today's effort`:""}${r.debt>1/12?` + ${Math.round(r.debt*60)} min of sleep debt`:""}${napTd?` − ${Math.round(napTd*60)} min of naps today`:""}. ${real<needT-.05?` You've averaged ${H(hab)} over the last 30 days, so the realistic goal is ${H(real)} tonight (+${Math.round((real-hab)*60)} min); keep adding a little each night until you reach your need.`:""} Bedtimes include your usual ${Math.round(r.awakeAvg)} min awake and 15 min to fall asleep.`;
+  const sm=[1,.85,.7].includes(+P.sleepMode)?+P.sleepMode:.85;$("bedTime").textContent=clock(bed(sm));
+  const lastNapEnd=Math.max(-1,...(NAPS[today]||[]).map(n=>hhmm(n.s)+(+n.m||0))),bedMin=bed(sm)<0?bed(sm)+1440:bed(sm);
+  if(lastNapEnd>=0&&bedMin-lastNapEnd<6*60)$("plannerNote").textContent+=` Your nap ended ${H((bedMin-lastNapEnd)/60)} before this bedtime, so you may not feel sleepy on time. If so, go to bed when you're sleepy and keep your wake time.`;$("bedSub").textContent=`${H(hrs[sm])} of sleep (${sm===1?"full need":sm===.85?"realistic":"minimum"}), waking ${clock(wakeMin)}`;
 }
 function renderRecovery(r){
   $("recRing").innerHTML=ringSVG(r.body/100,bandCol(r.body),Math.round(r.body)+"%","recovery");
@@ -1167,6 +1189,7 @@ function info(k){
    consist:["Sleep consistency","How similar your bed and wake times were over the last 4 nights.",`${Math.round(r.consist)}%.`,"70%+ is good. Regular times give more deep and REM sleep and higher HRV."],
    sleepneed:["Your sleep need","How much sleep your body needs on a normal day, before training and debt are added. It starts from the National Sleep Foundation range for your age (14–17: 8–10 h, 18–64: 7–9 h, 65+: 7–8 h), then adjusts for your level, how much you actually train, and how long you sleep when no alarm wakes you.",SBP?`Your base: ${hm(SBP.base*3600)}.`:"",
      "Free nights (when you wake an hour or more later than usual) are the best everyday sign of what your body takes, so after 4 of them your base moves halfway toward that number, by at most 45 min. Change your level in Profile."],
+   naps:["Naps","Log naps here (Garmin often misses them). Nap time counts toward your 24-hour sleep: it lowers tonight's need and pays back debt, up to 90 min, and a nap today also lifts today's sleep score for this afternoon's training.",(()=>{const m=napMin(today);return m?`${H(m/60)} of naps today.`:"No naps today."})(),"Best: 10–20 min before 3 pm for a boost with little grogginess, or a full 90 min when you're short on sleep. 30–60 min naps often end in deep sleep and leave you groggy for up to 30 min. Avoid napping within about 6 h of bedtime."],
    debt:["Sleep debt","A running balance of the last ~7 nights: each short night adds to it, extra sleep pays it back, and older nights fade 25% a night. Half of it is added to tonight's need, at most 1 h, because one long night can't repay a week of short ones.",r.debt<1/12?"None.":`${hm(r.debt*3600)} carried into tonight.`,"Pay it back with an earlier bedtime or a short nap (20–30 min) before 15:00."],
    spread:["Bedtime spread","How much your bedtime varied over 7 nights (standard deviation).",r.onSD==null?"Needs 3 nights.":`${Math.round(r.onSD)} min.`,"Under 30–45 min is good. One late night out moves this a lot."],
    planner:["Sleep planner","When to go to bed tonight. Full need is what your body asks for. Realistic is never more than 1 hour above your average sleep over the last 30 days, because people can add 30–60 min a night when they protect their time in bed, not two hours at once. Minimum is the bottom of the healthy range for your age.",`Your goal bedtime tonight: ${$("bedTime").textContent}.`,"Bedtimes include your usual time awake in bed and 15 min to fall asleep. Hit the realistic goal a few nights in a row and it moves up toward your full need. Change the goal in Profile."],
@@ -1430,7 +1453,7 @@ $("sugg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)c
 
 /* ---------- your data: export / delete ---------- */
 $("expBtn").addEventListener("click",async()=>{
-  const out={app:"Primed",version:APPV,dataSource:SRC(),exportedAt:new Date().toISOString(),profile:{...P},yourChanges:OVER,fromGarmin:G,wakeTime:WAKE,morningCheckToday:{...W,illness:ILL},morningCheckHistory:WH,sessionRatings:LOGS,history:HIST,today:R?{readiness:Math.round(R.score),recovery:Math.round(R.body),strain:+R.todayStrain.toFixed(1),sleepPct:Math.round(R.SP*100)}:null};
+  const out={app:"Primed",version:APPV,dataSource:SRC(),exportedAt:new Date().toISOString(),profile:{...P},yourChanges:OVER,fromGarmin:G,wakeTime:WAKE,morningCheckToday:{...W,illness:ILL},morningCheckHistory:WH,naps:NAPS,sessionRatings:LOGS,history:HIST,today:R?{readiness:Math.round(R.score),recovery:Math.round(R.body),strain:+R.todayStrain.toFixed(1),sleepPct:Math.round(R.SP*100)}:null};
   const dl=await claude.use("downloads");
   if(!dl){$("dMsg").textContent="Saving files isn't available in this view. Open Primed on claude.ai to export.";return}
   try{await dl.save({filename:`primed-data-${today}.json`,data:new Blob([JSON.stringify(out,null,2)],{type:"application/json"})});$("dMsg").textContent="Exported."}
@@ -1444,7 +1467,7 @@ $("delYes").addEventListener("click",async()=>{
   if(db&&UID){try{const q=await db.collection(`data/users/${UID}`).limit(1000).get();for(const d of q.docs){try{await db.doc(`data/users/${UID}/${d.id}`).delete();n++}catch(e){fail++}}}catch(e){fail++}
     if(IS_OWNER){for(const c of["days","wellness"]){try{const q=await db.collection(c).limit(1000).get();for(const d of q.docs){try{await db.doc(`${c}/${d.id}`).delete();n++}catch(e){fail++}}}catch(e){}}
       for(const k of["settings/profile","settings/wake"])try{await db.doc(k).delete()}catch(e){}}}
-  OVER={};LOGS={};HIST=[];WH={};WAKE=null;W={fatigue:0,soreness:0,stress:0,motivation:0};ILL="none";lastSaved="";paintQ();recomputeP();paintProfile();paintWellCard();rescore();renderAcc();
+  OVER={};LOGS={};HIST=[];WH={};NAPS={};WAKE=null;W={fatigue:0,soreness:0,stress:0,motivation:0};ILL="none";lastSaved="";paintQ();recomputeP();paintProfile();paintWellCard();rescore();renderAcc();
   $("delBox").hidden=true;$("delYes").disabled=false;$("dMsg").textContent=fail?`Deleted ${n} items; ${fail} couldn't be removed. Try again.`:"Deleted. Settings are back to your Garmin values. Opening Primed again will start fresh history from today.";
 });
 
@@ -1469,6 +1492,27 @@ async function pushTurnOn(msgEl){msgEl.style.color="var(--mute)";msgEl.textConte
   catch(e){msgEl.style.color="var(--bad,#ff6b6b)";msgEl.textContent=(e&&e.message)||"Couldn't turn on notifications.";if(!(e&&["blocked","unsupported"].includes(e.code)))logErr("push_on",e)}
   paintPush()}
 $("pushBtn").addEventListener("click",()=>pushTurnOn($("pushMsg")));
+// ---- Naps
+let NAPLEN=20;
+function renderNaps(){const box=$("napList");if(!box)return;const rows=[];
+  [today,addD(today,-1)].forEach(d=>(NAPS[d]||[]).forEach((n,i)=>rows.push({d,i,n})));
+  const now=new Date(),nowM=now.getHours()*60+now.getMinutes();
+  box.innerHTML=rows.length?rows.map(({d,i,n})=>{const inr=inertia(+n.m),end=hhmm(n.s)+(+n.m),fog=d===today&&nowM>=end&&nowM<end+inr.min;
+    return`<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:0"><b>${d===today?"Today":"Yesterday"} · ${clock(hhmm(n.s))}, ${H(n.m/60)}</b><div class="small mute" style="margin-top:2px">${esc(inr.t)}${fog?` <span style="color:var(--st)">Groggy until about ${clock(end+inr.min)}: give it a few minutes before hard efforts.</span>`:""}</div></div><button type="button" data-nd="${d}" data-ni="${i}" aria-label="Remove nap" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div>`}).join("")
+    :`<div class="small mute">No naps logged. Garmin doesn't always pick up naps, so add them here: they lower tonight's sleep need, pay back sleep debt and lift today's sleep score.</div>`;
+  if(!$("napStart").value){const t=new Date(Date.now()-50*60e3);$("napStart").value=`${String(t.getHours()).padStart(2,"0")}:${String(Math.floor(t.getMinutes()/5)*5).padStart(2,"0")}`}
+  $("napLen").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.v===NAPLEN&&!$("napMins").value)))}
+async function saveNaps(){if(DEMO)return;const keep=addD(today,-30);Object.keys(NAPS).forEach(k=>{if(k<keep||!NAPS[k].length)delete NAPS[k]});LS.set("naps",NAPS);const d=udoc("naps");if(d)try{await d.set({naps:NAPS})}catch(e){logErr("save_naps",e)}}
+function napsChanged(){saveNaps();renderNaps();rescore();if(CUR==="sleep"&&R)renderPlanner()}
+$("napLen").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;NAPLEN=+b.dataset.v;$("napMins").value="";renderNaps()});
+$("napMins").addEventListener("input",renderNaps);
+$("napAdd").addEventListener("click",()=>{const m=Math.round(+$("napMins").value||NAPLEN),st=$("napStart").value,msg=$("napMsg");
+  if(!st||!(m>=5&&m<=240)){msg.style.color="var(--mute)";msg.textContent="Pick a start time and a length (5–240 min).";return}
+  const day=addD(today,+$("napDay").value),nowM=new Date().getHours()*60+new Date().getMinutes();
+  if(day===today&&hhmm(st)>nowM){msg.style.color="var(--mute)";msg.textContent="That start time is later than now.";return}
+  (NAPS[day]=NAPS[day]||[]).push({s:st,m});NAPS[day].sort((a,b)=>hhmm(a.s)-hhmm(b.s));
+  msg.style.color="var(--sl)";msg.textContent=`Added: ${H(m/60)}${day===today?" counts toward today's sleep and tonight's need.":" counts toward last night's need."}`;$("napMins").value="";napsChanged()});
+$("napList").addEventListener("click",e=>{const b=e.target.closest("button[data-nd]");if(!b)return;const a=NAPS[b.dataset.nd]||[];a.splice(+b.dataset.ni,1);$("napMsg").textContent="";napsChanged()});
 // Feedback (web version): stored with the fault log, so it reaches the owner's hourly alert.
 if(WEB){$("fbCard").hidden=false;$("fbSend").addEventListener("click",async()=>{const t=$("fbText").value.trim(),m=$("fbMsg");
   if(t.length<3){m.style.color="var(--mute)";m.textContent="Write a few words first.";return}
@@ -1646,9 +1690,11 @@ async function boot(){
     HIST=Object.values(hist).sort((a,b)=>a.date<b.date?-1:1);
     try{const s=await udoc("logs").get();if(s.exists)LOGS=(s.data()||{}).logs||{}}catch(e){}
     try{const s=await udoc("wellhist").get();if(s.exists)WH=(s.data()||{}).h||{}}catch(e){}
+    try{const s=await udoc("naps").get();if(s.exists)NAPS=(s.data()||{}).naps||{}}catch(e){}
+    if(!Object.keys(NAPS).length)NAPS=LS.get("naps")||{};
     if(!Object.keys(WH).length)WH=LS.get("wellhist")||{};
     if(!Object.keys(LOGS).length)LOGS=LS.get("logs")||{};
-  }else{LOGS=LS.get("logs")||{};WH=LS.get("wellhist")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
+  }else{LOGS=LS.get("logs")||{};WH=LS.get("wellhist")||{};NAPS=LS.get("naps")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
   if(WEB){setTimeout(paintInstall,800);setTimeout(paintPush,900)}
   if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m&&m.device){DEV=String(m.device).replace(/^garmin\s*/i,"");paintSrc()}}).catch(()=>{});
   if(WEB&&WEB.signedIn()&&!OVER.dob&&!G.dob)setTimeout(()=>{if(!$("banner").textContent&&$("calibCard").hidden)banner("Add your birthday, weight, max HR and FTP in Profile so your scores are accurate. Garmin doesn't share them with apps.")},1500);
