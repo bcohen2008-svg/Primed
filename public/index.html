@@ -520,7 +520,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 </nav>
 
 <script>
-window.PRIMED_BUILD="d1cb511e56";
+window.PRIMED_BUILD="d54a14353b";
 // Web shim: lets the same Primed app run on its own site. Inside Claude, window.claude already exists and this does nothing.
 (function () {
   if (window.claude) return;
@@ -1036,7 +1036,7 @@ function renderGoals(r){
   const rows=[["Sleep",sl==null?0:sl/P.gSleep,sl==null?"–":`${H(sl)} of ${H(P.gSleep)} avg`,"var(--sl)"],["Training",tr/P.gTrain,`${H(tr)} of ${H(P.gTrain)}`,"var(--st)"],["Strength",P.gStr?st/P.gStr:0,`${Math.round(st)} of ${P.gStr} min`,"var(--g)"]];
   $("goals").innerHTML=rows.map(([n,p,t,c])=>`<div class="brow" style="grid-template-columns:5.5em minmax(0,1fr) auto"><span>${n}</span><div class="meter"><span style="width:${clamp(p*100,0,100)}%;background:${c}"></span></div><span class="small" style="text-align:right;white-space:nowrap">${t}${p>=1?" ✓":""}</span></div>`).join("")+`<div class="small mute">Week started ${new Date(start+"T12:00:00").toLocaleDateString(undefined,{weekday:"long"})}. Set goals in Profile.</div>`;
 }
-let PLSEL=null;   // planner tile the user tapped (null = general explanation)
+var PLSEL=null;   // planner tile the user tapped (null = general explanation)
 function renderPlanner(){
   const r=R;if(!r)return;
   const wakeMin=WAKE!=null?WAKE:(GARMIN_WAKE??r.wakeMed);if(WAKE==null)$("wake").value=clock(wakeMin);
