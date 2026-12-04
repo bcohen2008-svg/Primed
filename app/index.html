@@ -431,7 +431,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <li><b>No HRV on your watch?</b> Recovery then uses resting HR (50%, today and 7-day), sleep score (30%), breathing (10%) and bedtime regularity (10%).</li>
       <li><b>Calibrating</b>: first score after 8 nights. Until 28 nights are in, scores are pulled toward the middle (40% of full strength at 8 nights, rising to 100% at 28).</li>
       <li><b>Illness early warning</b>: resting HR ≥ +3 bpm (and 1.5 SD), breathing ≥ +1/min (and 1.5 SD), HRV ≤ −1.5 SD, blood oxygen ≥ 2% below normal. Two or more signals with one the night before (or three at once) = Warning, a hard stop. Two signals, or one on two nights running = Watch.</li>
-      <li><b>Readiness</b> = 65% Body + 20% Wellness + 15% Load. Without a morning check: 80% Body + 20% Load. Any morning-check item at 2 or lower drops one level.</li>
+      <li><b>Readiness</b> = 65% Body + 20% Wellness + 15% Load. In the first week Wellness counts 40% (Body 45%), easing to 20% by week 4. After 7 check-ins, half of Wellness compares today with your usual answers. Without a morning check: 80% Body + 20% Load. Any morning-check item at 2 or lower drops one level.</li>
       <li><b>Recovery (Body, 1–99)</b>: Z = 0.55·HRV + 0.20·resting HR (lower is better) + 0.15·sleep score + 0.05·breathing rate (lower is better) + 0.05·bedtime regularity. HRV = half last night's ln-HRV z-score, half the 7-day average's, against the previous 28 nights. Recovery = 1 + 98/(1+e^−(1.46Z+0.33)). Your normal ≈ 58.</li>
       <li><b>Sleep Need</b> = personal base + 1 min per point of the previous day's effort above 50 + sleep debt − naps. Base = National Sleep Foundation midpoint for your age (about 9 h at 17 and under, easing to 8 h by 22, 8 h to 64, 7.5 h from 70) + level (competitive +10 min, pro +20 min) + 4 min per weekly training hour above 5 (max +30 min) + half the gap to how long you sleep on free nights (no early alarm, needs 4+, max ±45 min), kept inside your age range. Debt is a 7-night running balance (fades 25% a night, extra sleep pays it back); half is added, max 1 h.</li>
       <li><b>Load</b> = the lower of the recovery model (time to recover from recent sessions) and the acute:chronic load score.</li>
@@ -459,7 +459,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetT">
   <div>
     <div class="wk"><h1 id="sheetT" style="margin:0 0 4px">Morning check</h1><button type="button" class="icon" id="closeSheet" aria-label="Close">✕</button></div>
-    <p class="small mute" style="margin-top:0">1 = bad, 5 = great. Counts for 20% of today's score.</p>
+    <p class="small mute" style="margin-top:0" id="wPct">1 = bad, 5 = great. Counts for 20% of today's score.</p>
     <div id="qs"></div>
     <div class="q"><span>Illness</span><select id="ill"><option value="none">No symptoms</option><option value="neck">Above the neck only, no fever</option><option value="body">Fever, chest or body symptoms</option></select></div>
     <button class="primary" id="saveW" type="button">Save and rescore</button>
@@ -522,7 +522,7 @@ const IMP=()=>P.units==="imperial";
 const paceSec=()=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(P.pace||"").trim());return m?(+m[1])*60+(+m[2]):null};
 const thrSpeed=()=>{const s=paceSec();return s?1000/s:null};
 const Q=[["fatigue","Freshness"],["soreness","Muscles"],["stress","Stress (5 = calm)"],["motivation","Motivation"]];
-let W={fatigue:0,soreness:0,stress:0,motivation:0}, ILL="none", DATA=null, db=null, lastSaved="", R=null, TN=7, WAKE=null, HIST=[], DEMO=false;
+let W={fatigue:0,soreness:0,stress:0,motivation:0}, WH={}, ILL="none", DATA=null, db=null, lastSaved="", R=null, TN=7, WAKE=null, HIST=[], DEMO=false;
 
 /* ---------- routing ---------- */
 const VIEWS=["today","sleep","recovery","strain","trends","profile","welcome","week","age","coach"];
@@ -546,8 +546,8 @@ $("closeSheet").addEventListener("click",closeSheet);$("sheet").addEventListener
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 function paintWellCard(){const done=Object.values(W).every(v=>v>0);
   $("wellCard").innerHTML=done?`<div class="mini"><div><h2 style="margin:0">Morning check</h2><span class="small mute">Done · tap to edit</span></div><b class="up">${Math.round((Object.values(W).reduce((a,b)=>a+b,0)-4)/16*100)}</b></div>`
-    :`<h2>Morning check</h2><div class="small mute" style="margin-bottom:10px">How do you feel? 10 seconds, 20% of today's score.</div><button class="primary" type="button">Start check</button>`;}
-$("wellCard").addEventListener("click",openSheet);
+    :`<h2>Morning check</h2><div class="small mute" style="margin-bottom:10px">How do you feel? 10 seconds, ${Math.round((R&&R.ww||0.2)*100)}% of today's score.${R&&R.ww>0.25?" Primed is still learning your body, so how you feel counts extra for now.":""}</div><button class="primary" type="button">Start check</button>`;}
+$("wellCard").addEventListener("click",()=>{const e=$("wPct");if(e)e.textContent=`1 = bad, 5 = great. Counts for ${Math.round((R&&R.ww||0.2)*100)}% of today's score.`;openSheet()});
 
 /* ---------- engine ---------- */
 const trimp=(min,hr,rest)=>{const r=Math.max(0,(hr-rest)/(P.maxhr-rest));return min*r*0.64*Math.exp(1.92*r)};
@@ -669,8 +669,17 @@ function engine(d){
   const prior=acts.filter(a=>a.end<=wake&&a.L>0).sort((a,b)=>b.end-a.end)[0];
   const el=prior?(wake-prior.end)/3.6e6:48, recPct=rem===0?100:100*el/(el+rem);
   const ratio=d.status&&d.status.load_ratio!=null?+d.status.load_ratio:null, loadS=Math.min(recPct,acwrScore(ratio));
-  const wOK=Object.values(W).every(v=>v>0), well=wOK?(Object.values(W).reduce((a,b)=>a+b,0)-4)/16*100:null;
-  const score=wOK?0.65*B.body+0.20*well+0.15*loadS:0.80*B.body+0.20*loadS;
+  // Morning check. Early on, Primed knows your body signals least, so how you feel counts more:
+  // 40% of the score until a 7-night baseline, easing to the usual 20% at 28 nights (body takes the rest).
+  // Your range: after 7 check-ins, half of the wellness number is how today compares with YOUR usual answers
+  // (someone who always taps 3 and taps 2 today is having a worse day than the raw number says).
+  const wOK=Object.values(W).every(v=>v>0), wSum=Object.values(W).reduce((a,b)=>a+b,0);
+  const ww=B.base<MINN-1?0.40:B.base>=28?0.20:0.40-0.20*(B.base-(MINN-1))/(28-(MINN-1));
+  const wPast=Object.entries(WH).filter(([k])=>k<today).slice(-28).map(([,v])=>+v).filter(v=>v>=4);
+  let well=null,wellRaw=null,wellMine=null;
+  if(wOK){wellRaw=(wSum-4)/16*100;well=wellRaw;
+    if(wPast.length>=7){const wz=(wSum-mean(wPast))/Math.max(1.5,sd(wPast));wellMine=clamp(50+25*wz,0,100);const k=0.5*Math.min(1,(wPast.length-6)/14);well=(1-k)*wellRaw+k*wellMine}}
+  const score=wOK?(0.85-ww)*B.body+ww*well+0.15*loadS:0.80*B.body+0.20*loadS;
   let band=score>=67?2:score>=34?1:0;
   const lowItem=wOK&&Object.values(W).some(v=>v<=2); if(lowItem&&band>0)band--;
   const gates=[];
@@ -707,7 +716,7 @@ function engine(d){
     {l:"Breathing",v:B.rT,u:"/min",lo:B.rv.length?mean(B.rv)-Math.max(0.7,1.5*sd(B.rv)):null,hi:B.rv.length?mean(B.rv)+Math.max(0.7,1.5*sd(B.rv)):null},
     {l:"Blood oxygen",v:last.avg_spo2_percent,u:"%",lo:spo.length?Math.min(95,mean(spo)-1.5*Math.max(0.7,sd(spo))):null,hi:100}];
   return{last,score,band,body:B.body,well,loadS,recPct,rem,ratio,gates,noInt,flags,zt:B.zt,z7:B.z7,cv7,cvU,rhr,rM:B.rM,SP:SP[N],need:need[N],debt:debtAfter[N],
-    onSD:B.onSD,respT:B.rT,respD,hrv:useHRV?last.avg_overnight_hrv:null,hrvBase:useHRV?Math.exp(B.m):null,useHRV,base:B.base,calib:B.base<28,early:B.early,ill,strainDay,todayStrain:strainDay(today),nights,ln,m:B.m,s:B.s,lowItem,
+    onSD:B.onSD,respT:B.rT,respD,hrv:useHRV?last.avg_overnight_hrv:null,hrvBase:useHRV?Math.exp(B.m):null,useHRV,base:B.base,calib:B.base<28,early:B.early,ww,wellRaw,wellMine,wN:wPast.length,ill,strainDay,todayStrain:strainDay(today),nights,ln,m:B.m,s:B.s,lowItem,
     cycle:B.cp,synced:last.date===today,acts,cal:{base,exK,gK},eff,restor,consist,awakeAvg,wakeMed,days,health,tot,aw};
 }
 
@@ -789,7 +798,7 @@ function render(r){
   if(r.lowItem)why.push("a morning-check item was low, so one level down");
   if(r.cycle)why.push(`${r.cycle.name.toLowerCase()} phase (day ${r.cycle.day}) accounted for`);
   $("rWhy").textContent=why.join(" · ");
-  $("calibNote").hidden=!r.calib;if(r.calib)$("calibNote").textContent=r.early?`Early score · night ${r.base+1}. For now it leans on your sleep; HRV and heart rate count more each night as Primed learns your normal. Fully personal after 4 weeks.`:`Calibrating · ${r.base} of 28 nights in your baseline. Scores stay closer to the middle until then.`;
+  $("calibNote").hidden=!r.calib;if(r.calib)$("calibNote").textContent=r.early?`Early score · night ${r.base+1}. For now it leans on your sleep and your morning check (${Math.round(r.ww*100)}% of the score); HRV and heart rate count more each night as Primed learns your normal. Fully personal after 4 weeks.`:`Calibrating · ${r.base} of 28 nights in your baseline. Scores stay closer to the middle until then.`;
   $("pBody").textContent=Math.round(r.body);$("pWell").textContent=r.well==null?"–":Math.round(r.well);
   $("pLoad").textContent=Math.round(r.loadS);$("pTarget").textContent=r.noInt?BANDS[0].tt:B.tt;
   $("gates").innerHTML=r.gates.map(([g,h])=>`<div class="gate ${h?"":"warn"}">${esc(g)}</div>`).join("");
@@ -840,7 +849,7 @@ function renderRecovery(r){
   $("recRing").innerHTML=ringSVG(r.body/100,bandCol(r.body),Math.round(r.body)+"%","recovery");
   const cyc=r.cycle?`<div class="small" style="margin-top:6px;color:var(--sl)">Cycle day ${r.cycle.day} · ${r.cycle.name}: baselines adjusted for this phase.</div>`:"";
   $("recHero").innerHTML=`<div class="num" style="font-size:clamp(28px,8vw,44px);line-height:1.05;color:${bandCol(r.body)}">${r.body>=67?"Primed":r.body>=34?"Maintaining":"Run down"}</div><div class="mute">Your normal is about 58%. ${r.body>=67?"Your body is ready for a hard day.":r.body>=34?"OK for steady training.":"Your body is asking for an easy day."}</div>${cyc}`;
-  const parts=[["Body",r.body,R.well==null?"80%":"65%",bandCol(r.body)],["Wellness",r.well,r.well==null?"not done":"20%","var(--mute)"],["Load",r.loadS,r.well==null?"20%":"15%","var(--st)"]];
+  const pc=x=>Math.round(x*100)+"%",parts=[["Body",r.body,R.well==null?"80%":pc(0.85-r.ww),bandCol(r.body)],["Wellness",r.well,r.well==null?"not done":pc(r.ww),"var(--mute)"],["Load",r.loadS,r.well==null?"20%":"15%","var(--st)"]];
   $("breakdown").innerHTML=parts.map(([n,v,w,c])=>`<div class="brow" data-i="${n.toLowerCase()}" role="button" tabindex="0"><span>${n} <span class="small mute">${w}</span></span><div class="meter"><span style="width:${v==null?0:v}%;background:${c}"></span></div><span class="num" style="font-size:20px;text-align:right">${v==null?"–":Math.round(v)}</span></div>`).join("")
     +`<div class="small mute">= Readiness <b style="color:var(--ink)">${Math.round(r.score)}</b>${r.lowItem?" (one level down for a low morning-check item)":""}</div>`;
   $("metrics").innerHTML=[...(r.useHRV?[["HRV",`${Math.round(r.hrv)} ms`,`${dz(r.zt)} SD vs ${Math.round(r.hrvBase)} ms`],
@@ -1014,7 +1023,7 @@ function info(k){
    pnums:["Training numbers","FTP (cycling threshold power), max heart rate and running threshold pace. They turn your workouts into effort scores and decide how hard a planned session is.","By default they come from Garmin; enter your own if you've tested them.","Update FTP after a test or when rides start feeling easier. A wrong FTP makes every power-based number wrong."],
    accuracy:["Session ratings","After each session, rate how hard it felt and whether you hit your plan. Primed then checks whether your readiness colour actually predicts how your sessions go, so you can see if the score works for you.",(()=>{const n=Object.values(LOGS).filter(x=>!x.skip&&x.hit).length;return`${n} session${n===1?"":"s"} rated.`})(),"Rate honestly, including bad days. 8 ratings give a first answer, 20+ a reliable one."],
    calib:["Calibrating","Every score compares you with your own last 28 nights. Until 28 nights are in, the baseline is less certain, so scores are pulled toward the middle.",`${r.base} of 28 nights so far.`,"Wear your watch every night. Scores become fully personal after 4 weeks."],
-   readiness:["Readiness","Today's single score: 65% Body (recovery), 20% your morning check, 15% training load. It decides the colour and the call.",`${Math.round(r.score)} today → ${B.call}.${r.gates.length?" A hard stop applies: "+r.gates[0][0]:""}`,"67+ go hard · 34–66 steady Z2 or short intensity · 33 or less easy or rest. Hard stops (illness, not recovered) always win."],
+   readiness:["Readiness","Today's single score: 65% Body (recovery), 20% your morning check, 15% training load (in your first weeks the morning check counts up to 40%, because Primed doesn't know your body yet). It decides the colour and the call.",`${Math.round(r.score)} today → ${B.call}.${r.gates.length?" A hard stop applies: "+r.gates[0][0]:""}`,"67+ go hard · 34–66 steady Z2 or short intensity · 33 or less easy or rest. Hard stops (illness, not recovered) always win."],
    recovery:["Recovery","How recovered your body is, from HRV, resting HR, sleep, breathing and bedtime regularity, compared with your own last 28 nights. 1–99%, your normal is about 58%.",`${Math.round(r.body)}% today.`,r.body>=67?"Your body can take a hard session.":r.body>=34?"Fine for steady training. Keep intensity short.":"Your body wants an easy day or rest."],
    body:["Body","Your Recovery score, used as 65% of Readiness (80% if you skip the morning check).",`${Math.round(r.body)} today.`,"Improve it with consistent sleep, easy days after hard ones, and less late caffeine and alcohol."],
    wellness:["Morning check","How you feel: freshness, muscles, stress and motivation, 1–5 each. Research shows how athletes feel tracks training load as well as or better than many sensors.",r.well==null?"Not done today.":`${Math.round(r.well)} today.${r.lowItem?" One item was 2 or lower, so the call dropped one level.":""}`,"Do it every morning before looking at the numbers, so they don't bias you."],
@@ -1297,7 +1306,7 @@ $("sugg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)c
 
 /* ---------- your data: export / delete ---------- */
 $("expBtn").addEventListener("click",async()=>{
-  const out={app:"Primed",version:APPV,dataSource:SRC(),exportedAt:new Date().toISOString(),profile:{...P},yourChanges:OVER,fromGarmin:G,wakeTime:WAKE,morningCheckToday:{...W,illness:ILL},sessionRatings:LOGS,history:HIST,today:R?{readiness:Math.round(R.score),recovery:Math.round(R.body),strain:+R.todayStrain.toFixed(1),sleepPct:Math.round(R.SP*100)}:null};
+  const out={app:"Primed",version:APPV,dataSource:SRC(),exportedAt:new Date().toISOString(),profile:{...P},yourChanges:OVER,fromGarmin:G,wakeTime:WAKE,morningCheckToday:{...W,illness:ILL},morningCheckHistory:WH,sessionRatings:LOGS,history:HIST,today:R?{readiness:Math.round(R.score),recovery:Math.round(R.body),strain:+R.todayStrain.toFixed(1),sleepPct:Math.round(R.SP*100)}:null};
   const dl=await claude.use("downloads");
   if(!dl){$("dMsg").textContent="Saving files isn't available in this view. Open Primed on claude.ai to export.";return}
   try{await dl.save({filename:`primed-data-${today}.json`,data:new Blob([JSON.stringify(out,null,2)],{type:"application/json"})});$("dMsg").textContent="Exported."}
@@ -1311,7 +1320,7 @@ $("delYes").addEventListener("click",async()=>{
   if(db&&UID){try{const q=await db.collection(`data/users/${UID}`).limit(1000).get();for(const d of q.docs){try{await db.doc(`data/users/${UID}/${d.id}`).delete();n++}catch(e){fail++}}}catch(e){fail++}
     if(IS_OWNER){for(const c of["days","wellness"]){try{const q=await db.collection(c).limit(1000).get();for(const d of q.docs){try{await db.doc(`${c}/${d.id}`).delete();n++}catch(e){fail++}}}catch(e){}}
       for(const k of["settings/profile","settings/wake"])try{await db.doc(k).delete()}catch(e){}}}
-  OVER={};LOGS={};HIST=[];WAKE=null;W={fatigue:0,soreness:0,stress:0,motivation:0};ILL="none";lastSaved="";paintQ();recomputeP();paintProfile();paintWellCard();rescore();renderAcc();
+  OVER={};LOGS={};HIST=[];WH={};WAKE=null;W={fatigue:0,soreness:0,stress:0,motivation:0};ILL="none";lastSaved="";paintQ();recomputeP();paintProfile();paintWellCard();rescore();renderAcc();
   $("delBox").hidden=true;$("delYes").disabled=false;$("dMsg").textContent=fail?`Deleted ${n} items; ${fail} couldn't be removed. Try again.`:"Deleted. Settings are back to your Garmin values. Opening Primed again will start fresh history from today.";
 });
 
@@ -1446,7 +1455,7 @@ function renderCalib(n){
   $("planBody").textContent=(DATA&&DATA.planErr)||"Your planned workouts will show here.";
   if(!renderCalib.toured){renderCalib.toured=1;setTimeout(()=>tourOpen(false),600)}
 }
-function rescore(){$("calibCard").hidden=true;$("callCard").hidden=false;$("dials").hidden=false;if(!DATA)return;try{const r=engine(DATA);render(r);persist(r)}catch(e){if(!(e&&e.code==="few"))logErr("engine",e);if(e&&e.calib!=null){$("rScore").textContent="–";$("rScore").classList.remove("sk");renderCalib(e.calib);return}$("rCall").textContent=e&&e.calib!=null?`Calibrating · night ${e.calib} of ${MINN}`:"Can't score yet";banner(errText(e),!(e&&e.code==="few"))}}
+function rescore(){$("calibCard").hidden=true;$("callCard").hidden=false;$("dials").hidden=false;if(!DATA)return;try{const r=engine(DATA);render(r);persist(r);paintWellCard()}catch(e){if(!(e&&e.code==="few"))logErr("engine",e);if(e&&e.calib!=null){$("rScore").textContent="–";$("rScore").classList.remove("sk");renderCalib(e.calib);return}$("rCall").textContent=e&&e.calib!=null?`Calibrating · night ${e.calib} of ${MINN}`:"Can't score yet";banner(errText(e),!(e&&e.code==="few"))}}
 async function persist(r){
   if(!db||!r||DEMO)return;const V=vo2();
   const rec={date:r.last.date,readiness:Math.round(r.score),body:Math.round(r.body),wellness:r.well==null?null:Math.round(r.well),load:Math.round(r.loadS),
@@ -1457,6 +1466,7 @@ async function persist(r){
 }
 $("saveW").addEventListener("click",async()=>{
   if(!Object.values(W).every(v=>v>0)&&ILL==="none"){$("wMsg").textContent="Tap a number for all four first.";return}
+  if(Object.values(W).every(v=>v>0)&&!DEMO){WH[today]=Object.values(W).reduce((a,b)=>a+b,0);const ks=Object.keys(WH).sort();ks.slice(0,-60).forEach(k=>delete WH[k]);LS.set("wellhist",WH);const hd=udoc("wellhist");if(hd)Promise.resolve().then(()=>hd.set({h:WH})).catch(e=>logErr("save_wellhist",e))}
   rescore();closeSheet();
   if(!DEMO)LS.set("w-"+today,{...W,illness:ILL});const wd=udoc("w-"+today);if(wd&&!DEMO)try{await wd.set({...W,illness:ILL,date:today})}catch(e){}
 });
@@ -1486,8 +1496,10 @@ async function boot(){
     try{const q=await db.collection(`data/users/${UID}`).limit(1000).get();q.docs.forEach(d=>{if(d.id.startsWith("d-")){const x=d.data();if(x&&x.date)hist[x.date]=x}})}catch(e){}
     HIST=Object.values(hist).sort((a,b)=>a.date<b.date?-1:1);
     try{const s=await udoc("logs").get();if(s.exists)LOGS=(s.data()||{}).logs||{}}catch(e){}
+    try{const s=await udoc("wellhist").get();if(s.exists)WH=(s.data()||{}).h||{}}catch(e){}
+    if(!Object.keys(WH).length)WH=LS.get("wellhist")||{};
     if(!Object.keys(LOGS).length)LOGS=LS.get("logs")||{};
-  }else{LOGS=LS.get("logs")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
+  }else{LOGS=LS.get("logs")||{};WH=LS.get("wellhist")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
   if(WEB)setTimeout(paintInstall,800);
   if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m&&m.device){DEV=String(m.device).replace(/^garmin\s*/i,"");paintSrc()}}).catch(()=>{});
   if(WEB&&WEB.signedIn()&&!OVER.dob&&!G.dob)setTimeout(()=>{if(!$("banner").textContent&&$("calibCard").hidden)banner("Add your birthday, weight, max HR and FTP in Profile so your scores are accurate. Garmin doesn't share them with apps.")},1500);
