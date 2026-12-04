@@ -760,8 +760,8 @@ function engine(d){
   const wakeMed=(()=>{const w=nights.slice(-7).map(n=>minsOf(n.sleep_end)).sort((a,b)=>a-b);return w[Math.floor(w.length/2)]})();
   const bmr=10*P.kg+6.25*P.cm-5*P.age+(P.sex==="f"?-161:5), base=bmr*1.35;
   const tAct=acts.filter(a=>a.day===today), exK=tAct.reduce((s,a)=>s+a.kcal,0), gK=tAct.reduce((s,a)=>s+(+a.calories||0),0);
-  const byDate={};nights.forEach((n,i)=>{const b=bodyAt(i);byDate[n.date]={body:b?b.body:null,sp:SP[i],need:need[i],hrv:n.avg_overnight_hrv,sleep:(n.sleep_hours||n.sleep_seconds/3600)+napCredit(addD(n.date,-1))}});
-  const days=[];for(let i=27;i>=0;i--){const k=addD(today,-i),x=byDate[k]||{};days.push({date:k,body:x.body??null,sp:x.sp??null,need:x.need??null,hrv:x.hrv??null,sleep:x.sleep??null,strain:strainDay(k)})}
+  const byDate={};nights.forEach((n,i)=>{const b=bodyAt(i);byDate[n.date]={body:b?b.body:null,sp:SP[i],need:need[i],hrv:n.avg_overnight_hrv,rhr:n.resting_heart_rate_bpm,sleep:(n.sleep_hours||n.sleep_seconds/3600)+napCredit(addD(n.date,-1))}});
+  const days=[];for(let i=27;i>=0;i--){const k=addD(today,-i),x=byDate[k]||{};days.push({date:k,body:x.body??null,sp:x.sp??null,need:x.need??null,hrv:x.hrv??null,rhr:x.rhr??null,sleep:x.sleep??null,strain:strainDay(k)})}
   const b28=nights.slice(-29,-1), spo=b28.map(n=>n.avg_spo2_percent).filter(Boolean);
   const health=[
     {l:"HRV",v:useHRV?last.avg_overnight_hrv:null,u:"ms",lo:useHRV?Math.exp(B.m-1.5*B.s):null,hi:useHRV?Math.exp(B.m+1.5*B.s):null},
@@ -998,9 +998,12 @@ const dl=k=>new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short
   CI=0;const eff=d.map(x=>col(x.strain,100,"var(--st)",`effort ${Math.round(x.strain)}`));
   CI=0;const slp=d.map(x=>col(x.sp==null?null:x.sp*100,100,"var(--sl)",x.sp==null?"":`${Math.round(x.sp*100)}% · slept ${H(x.sleep)} of ${H(x.need)}`));
   CI=0;const hrvc=d.map(x=>col(x.hrv,Math.max(80,...d.map(y=>y.hrv||0)),"#c9d2dc",`${Math.round(x.hrv)} ms`));
-  rows.push(["Recovery",rec,avg("body"),v=>Math.round(v)+"%"],["Effort",eff,avg("strain"),v=>Math.round(v)],["Sleep score",slp,avg("sp"),v=>Math.round(v*100)+"%"],["HRV",hrvc,avg("hrv"),v=>Math.round(v)+" ms"]);
+  // Resting HR: bars start a little below your lowest value so day-to-day changes are visible; teal inside your normal range, orange above it.
+  const rv=d.map(x=>x.rhr).filter(v=>v!=null),rlo=rv.length?Math.min(...rv)-4:30,rhi=rv.length?Math.max(...rv)+1:60;
+  CI=0;const rhrc=d.map(x=>col(x.rhr==null?null:x.rhr-rlo,rhi-rlo,x.rhr!=null&&x.rhr>r.health[1].hi?"var(--st)":"var(--sl)",`${Math.round(x.rhr)} bpm (your normal ${Math.round(r.health[1].lo)}–${Math.round(r.health[1].hi)})`));
+  rows.push(["Recovery",rec,avg("body"),v=>Math.round(v)+"%"],["Effort",eff,avg("strain"),v=>Math.round(v)],["Sleep score",slp,avg("sp"),v=>Math.round(v*100)+"%"],["HRV",hrvc,avg("hrv"),v=>Math.round(v)+" ms"],["Resting HR",rhrc,avg("rhr"),v=>Math.round(v)+" bpm"]);
   if(nW){CI=0;rows.push(["Morning check",hr.map(x=>col(x.wellness??null,100,"#8b96a5",`${Math.round(x.wellness)} / 100`)),hav("wellness"),v=>Math.round(v)])}
-  $("trendCharts").innerHTML=(nR<3?'<div class="small mute" style="margin-bottom:10px">Readiness and morning-check history fill in from the days you open the app.</div>':"")+rows.map(([n,c,a,f])=>`<div class="trow"><div class="h"><b>${n}</b><span class="mute" data-avg="avg ${a==null?"–":f(a)}">avg ${a==null?"–":f(a)}</span></div><div class="cols">${c.join("")}</div></div>`).join("")
+  $("trendCharts").innerHTML=(nR<3?'<div class="small mute" style="margin-bottom:10px">Readiness and morning-check history fill in from the days you open the app.</div>':"")+rows.map(([n,c,a,f])=>`<div class="trow"><div class="h"><b>${n}</b><span class="mute" data-avg="avg ${a==null?"–":f(a)}">avg ${a==null?"–":f(a)}</span></div><div class="cols">${c.join("")}</div></div>`).join("")+`<div class="small mute" style="margin-top:6px">Resting HR: watch for a rise of a few beats above your normal (orange), which often means fatigue, stress or getting sick. A lower number isn't a goal in itself: it's your own normal that counts.</div>`
     +`<div class="small mute">${esc(new Date(d[0].date+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"}))} – today</div>`;
   const wk=r.days.slice(-7),pw=r.days.slice(-14,-7),av=(a,k)=>{const v=a.map(x=>x[k]).filter(x=>x!=null);return v.length?mean(v):null};
   $("cmp").innerHTML=[["Recovery","body",v=>Math.round(v)+"%",1],["Effort","strain",v=>Math.round(v),null],["Sleep","sleep",v=>H(v),1],["HRV","hrv",v=>Math.round(v)+" ms",1]].map(([n,k,f,goodUp])=>{const a=av(wk,k),b=av(pw,k);if(a==null)return"";
