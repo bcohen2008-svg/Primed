@@ -351,6 +351,23 @@ button{cursor:pointer}
 .tvis .k{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;font-weight:700;background:var(--card2)}
 .tbox h1{margin:0 0 6px}.tbox p{margin:0 0 18px;line-height:1.5}
 </style>
+<div id="setup" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="setupT"><div style="max-height:92vh;overflow:auto">
+  <h2 id="setupT" style="margin-top:0">Tell Primed about you</h2>
+  <p class="small mute" style="margin-top:-4px">Garmin doesn't share these with apps. They set your sleep need, effort and calories. 30 seconds, and you can change them in Profile.</p>
+  <div class="seg3" id="suSport" style="margin-bottom:10px"><button type="button" data-s="ride">Cycling</button><button type="button" data-s="run">Running</button><button type="button" data-s="both" aria-pressed="true">Both</button></div>
+  <div class="form">
+    <label>Date of birth<input id="suDob" type="date"></label>
+    <label>Sex<select id="suSex"><option value="m">Male</option><option value="f">Female</option></select></label>
+    <label>Weight (kg)<input id="suKg" type="number" inputmode="decimal" step="0.1" placeholder="e.g. 70"></label>
+    <label>Height (cm)<input id="suCm" type="number" inputmode="decimal" step="0.1" placeholder="e.g. 175"></label>
+    <label>Athlete level<select id="suLvl"><option value="rec">Recreational</option><option value="comp" selected>Competitive</option><option value="pro">Pro / elite</option></select></label>
+    <label>FTP in watts (optional)<input id="suFtp" type="number" inputmode="numeric" placeholder="if you know it"></label>
+    <label>Max heart rate (optional)<input id="suHr" type="number" inputmode="numeric" placeholder="if you know it"></label>
+  </div>
+  <button type="button" class="primary" id="suSave" style="margin-top:14px">Save</button>
+  <button type="button" id="suLater" style="width:100%;margin-top:8px;border:none;background:none;color:var(--mute)">Later</button>
+  <div class="small" id="suMsg" style="margin-top:6px;color:var(--bad,#ff6b6b)"></div>
+</div></div>
 <div id="tour" class="tour" hidden role="dialog" aria-modal="true" aria-labelledby="tourT">
   <div class="tbox"><div class="tdots" id="tourDots"></div><div class="tvis" id="tourV"></div><h1 id="tourT"></h1><p id="tourB" class="mute"></p>
     <div class="btnrow"><button type="button" id="tourSkip">Skip</button><button type="button" class="primary" id="tourNext">Next</button></div></div>
@@ -525,7 +542,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 </nav>
 
 <script>
-window.PRIMED_BUILD="552ff92220";
+window.PRIMED_BUILD="a4d3c10bc9";
 // Web shim: lets the same Primed app run on its own site. Inside Claude, window.claude already exists and this does nothing.
 (function () {
   if (window.claude) return;
@@ -1186,7 +1203,7 @@ async function saveProfile(){const d=udoc("profile");if(DEMO)return;LS.set("prof
   if(!d){$("pMsg").textContent="Saved on this device.";return}
   try{await d.set({over:OVER,wake:WAKE});$("pMsg").textContent=Object.keys(OVER).length?"Saved. Your changes override Garmin for: "+Object.keys(OVER).join(", ")+".":"Saved. Using your Garmin values."}
   catch(e){$("pMsg").textContent="Saved on this device (account saving needs edit access to this app)."}}
-function garminTags(){const box=$("gTag");if(!box)return;const used=GKEYS.filter(k=>k in G&&!(k in OVER));
+function garminTags(){const box=$("gTag");if(!box)return;if(WEB){box.hidden=true;return}const used=GKEYS.filter(k=>k in G&&!(k in OVER));
   box.innerHTML=Object.keys(G).length?`<span class="up">✓ Connected to Garmin.</span> ${used.length?"Using Garmin for: "+used.map(k=>({sex:"sex",kg:"weight",cm:"height",dob:"birthday",ftp:"FTP",maxhr:"max HR",pace:"threshold pace",units:"units",clock:"clock"}[k])).join(", ")+".":"You've overridden every Garmin value."}${Object.keys(OVER).some(k=>GKEYS.includes(k))?` <button type="button" id="resetG" style="min-height:32px;font-size:13px;margin-left:6px">Use Garmin values</button>`:""}`:(WEB?"Garmin sends Primed your sleep, heart rate, HRV and activities, but it doesn't share your profile (birthday, weight, FTP, max HR) with apps. Fill these in once below: they set your sleep need, effort and calories.":"Garmin profile not loaded yet. Values below are defaults until it loads.")}
 document.addEventListener("click",e=>{if(e.target&&e.target.id==="resetG"){GKEYS.forEach(k=>delete OVER[k]);recomputeP();paintProfile();rescore();saveProfile()}});
 function applyP(){const a=ageFromDob(P.dob);if(a!=null)P.age=a;if(OVER.gSleep==null)P.gSleep=Math.round(sleepBase()*4)/4;P.sleepMode=+P.sleepMode||.85;setBands()}
@@ -1622,8 +1639,31 @@ const TOUR=[
 let TI=0;
 function tourPaint(){const[t,b,v]=TOUR[TI];$("tourT").textContent=t;$("tourB").textContent=b;$("tourV").innerHTML=v;
   $("tourDots").innerHTML=TOUR.map((_,i)=>`<i class="${i<=TI?"on":""}"></i>`).join("");$("tourNext").textContent=TI===TOUR.length-1?"Let's go":"Next";$("tourSkip").hidden=TI===TOUR.length-1}
-function tourOpen(force){if(!force&&LS.get("tour"))return;TI=0;tourPaint();$("tour").hidden=false;setTimeout(()=>$("tourNext").focus(),50)}
+// First visit on the website: ask for the details Garmin doesn't share, before the intro tour.
+const needSetup=()=>!!WEB&&!DEMO&&!(OVER.dob||G.dob)&&!LS.get("setupLater")&&WEB.signedIn();
+function setupOpen(){const S=$("setup");if(!S.hidden)return;$("suSex").value=P.sex||"m";$("suLvl").value=P.lvl||"comp";
+  document.querySelectorAll("#suSport button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.s===(P.sport||"both"))));S.hidden=false}
+function setupDone(){$("setup").hidden=true;setTimeout(()=>tourOpen(false),300)}
+function tourOpen(force){if(!force&&needSetup()){setupOpen();return}if(!force&&LS.get("tour"))return;TI=0;tourPaint();$("tour").hidden=false;setTimeout(()=>$("tourNext").focus(),50)}
 function tourClose(){$("tour").hidden=true;LS.set("tour",1)}
+$("suSport").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#suSport button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))});
+$("suLater").addEventListener("click",()=>{LS.set("setupLater",1);setupDone()});
+$("suSave").addEventListener("click",()=>{const v=id=>$(id).value.trim(),m=$("suMsg");
+  const dob=v("suDob"),kg=+v("suKg"),cm=+v("suCm"),ftp=+v("suFtp"),hr=+v("suHr"),ag=ageFromDob(dob);
+  if(!dob||ag==null||ag<10||ag>100){m.textContent="Add your date of birth.";return}
+  if(!(kg>=30&&kg<=200)){m.textContent="Add your weight in kg (30–200).";return}
+  if(!(cm>=120&&cm<=230)){m.textContent="Add your height in cm (120–230).";return}
+  if(v("suFtp")&&!(ftp>=80&&ftp<=700)){m.textContent="FTP should be 80–700 W, or leave it empty.";return}
+  if(v("suHr")&&!(hr>=140&&hr<=235)){m.textContent="Max heart rate should be 140–235, or leave it empty.";return}
+  m.textContent="";
+  // fill the Profile form and save through it, so validation and storage are the same as there
+  const sp=document.querySelector("#suSport button[aria-pressed=true]");if(sp){const b=document.querySelector(`#sportSeg button[data-s="${sp.dataset.s}"]`);if(b)b.click()}
+  if($("fUnits").value!=="metric"){$("fUnits").value="metric";$("fUnits").dispatchEvent(new Event("change"))}
+  $("fDob").value=dob;$("fSex").value=v("suSex");$("fKg").value=kg;$("fCm").value=cm;$("fLvl").value=v("suLvl");
+  if(ftp)$("fFtp").value=ftp;else if(!+$("fFtp").value)$("fFtp").value=P.ftp;
+  if(hr)$("fHr").value=hr;else if(!+$("fHr").value)$("fHr").value=Math.round(208-0.7*ag);   // Tanaka estimate until you enter yours
+  $("saveP").click();
+  if(OVER.dob||G.dob)setupDone();else m.textContent=$("pMsg").textContent||"Couldn't save. Check the numbers.";});
 $("tourNext").addEventListener("click",()=>{if(TI<TOUR.length-1){TI++;tourPaint()}else tourClose()});
 $("tourSkip").addEventListener("click",tourClose);
 $("tourAgain").addEventListener("click",()=>tourOpen(true));
@@ -1793,7 +1833,7 @@ async function boot(){
   }else{LOGS=LS.get("logs")||{};WH=LS.get("wellhist")||{};NAPS=LS.get("naps")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
   if(WEB){setTimeout(paintInstall,800);setTimeout(paintPush,900)}
   if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m&&m.device){DEV=String(m.device).replace(/^garmin\s*/i,"");paintSrc()}}).catch(()=>{});
-  if(WEB&&WEB.signedIn()&&!OVER.dob&&!G.dob)setTimeout(()=>{if(!$("banner").textContent&&$("calibCard").hidden)banner("Add your birthday, weight, max HR and FTP in Profile so your scores are accurate. Garmin doesn't share them with apps.")},1500);
+  if(WEB&&WEB.signedIn()&&!OVER.dob&&!G.dob)setTimeout(()=>{if(!$("banner").textContent&&$("calibCard").hidden&&$("setup").hidden)banner("Add your birthday, weight, max HR and FTP in Profile so your scores are accurate. Garmin doesn't share them with apps.")},1500);
   load(false);
 }
 boot();
