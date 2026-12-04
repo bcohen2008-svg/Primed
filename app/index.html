@@ -1095,7 +1095,7 @@ $("fUnits").addEventListener("change",e=>{const imp=e.target.value==="imperial",
   if(pm){const s=(+pm[1])*60+(+pm[2]),t=imp?s*1.609344:s/1.609344;$("fPace").value=`${Math.floor(t/60)}:${String(Math.round(t%60)).padStart(2,"0")}`}
   P.units=e.target.value;$("lKg").textContent=imp?"Weight (lb)":"Weight (kg)";$("lCm").textContent=imp?"Height (in)":"Height (cm)";$("lPace").textContent=`Threshold pace (min:sec per ${imp?"mile":"km"})`});
 // Show only the threshold fields for your sport: FTP for cycling, threshold pace for running, both for both.
-function sportFields(sp){sp=sp||P.sport||"both";const show=(id,on)=>{const l=$(id)&&$(id).closest("label");if(l)l.hidden=!on};
+function sportFields(sp){sp=sp||P.sport||"both";const show=(id,on)=>{const e=$(id),l=e&&e.closest?e.closest("label"):null;if(l)l.hidden=!on};
   show("fFtp",sp!=="run");show("fPace",sp!=="ride");show("suFtp",sp!=="run")}
 $("sportSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;P.sport=b.dataset.s;document.querySelectorAll("#sportSeg button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));sportFields(P.sport)});
 $("saveP").addEventListener("click",async()=>{
