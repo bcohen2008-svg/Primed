@@ -694,6 +694,21 @@ function engine(d){
     const got=n.sleep_hours||n.sleep_seconds/3600;need[i]=nd;SP[i]=Math.min(1,got/nd);bal=Math.max(0,0.75*bal+base-got);debt=Math.min(1,0.5*bal);debtAfter[i]=debt});
   const napT=nights.length&&nights[nights.length-1].date===today?napBoost(today):0;   // today's nap boosts today's sleep score (alertness, not minutes)
   if(napT){const i=nights.length-1,got=nights[i].sleep_hours||nights[i].sleep_seconds/3600;SP[i]=Math.min(1,(got+napT)/need[i])}
+  // Sleep score = how much (vs your need) AND how well. Weights follow the common consumer-sleep approach (Oura,
+  // WHOOP, Garmin all score more than hours) and the sleep-health dimensions in Buysse 2014 (duration, efficiency,
+  // timing/regularity, quality):
+  //   55% amount: hours slept ÷ need (naps today count here)
+  //   15% efficiency: time asleep ÷ time in bed, 75% → 0, 95%+ → full marks
+  //   15% restorative: deep + REM share of sleep, 25% → 0, 45%+ → full (wrist stages are rough, so this weighs little)
+  //   15% timing: bedtime vs your usual (7-night median), on time → full, 90+ min off → 0
+  // If the watch gives no stages, their weight moves to amount.
+  const SPD=SP.slice(),SQ=[];
+  nights.forEach((n,i)=>{const tot=n.sleep_seconds||n.sleep_hours*3600,aw=n.awake_seconds||0,st=(n.deep_sleep_seconds||0)+(n.rem_sleep_seconds||0);
+    const eff=tot>0?clamp((tot/(tot+aw)*100-75)/20,0,1):null,res=tot>0&&st>0?clamp((st/tot*100-25)/20,0,1):null;
+    const on=nights.slice(Math.max(0,i-7),i).map(x=>onsetMin(x.sleep_start)).sort((a,b)=>a-b),med=on.length>=3?on[Math.floor(on.length/2)]:null;
+    const tim=med==null?null:clamp(1-Math.abs(onsetMin(n.sleep_start)-med)/90,0,1);
+    let w=0.55,v=0.55*SPD[i];[[eff,.15],[res,.15],[tim,.15]].forEach(([x,k])=>{if(x!=null){v+=k*x;w+=k}});
+    SP[i]=v/w;SQ[i]={amount:SPD[i],eff,res,tim}});
   const bodyAt=i=>{
     const prev=nights.slice(Math.max(0,i-28),i),nb=prev.length,b=nb>=3?prev:nights.slice(0,i+1);   // <3 nights: today joins its own baseline
     const bl=(v,pS)=>{const n=Math.max(0,v.length-1),x=v.length>1?sd(v):0;return Math.sqrt((n*x*x+7*pS*pS)/(n+7))};   // own spread blended with typical spread
@@ -760,15 +775,15 @@ function engine(d){
   const wakeMed=(()=>{const w=nights.slice(-7).map(n=>minsOf(n.sleep_end)).sort((a,b)=>a-b);return w[Math.floor(w.length/2)]})();
   const bmr=10*P.kg+6.25*P.cm-5*P.age+(P.sex==="f"?-161:5), base=bmr*1.35;
   const tAct=acts.filter(a=>a.day===today), exK=tAct.reduce((s,a)=>s+a.kcal,0), gK=tAct.reduce((s,a)=>s+(+a.calories||0),0);
-  const byDate={};nights.forEach((n,i)=>{const b=bodyAt(i);byDate[n.date]={body:b?b.body:null,sp:SP[i],need:need[i],hrv:n.avg_overnight_hrv,rhr:n.resting_heart_rate_bpm,sleep:(n.sleep_hours||n.sleep_seconds/3600)+napCredit(addD(n.date,-1))}});
-  const days=[];for(let i=27;i>=0;i--){const k=addD(today,-i),x=byDate[k]||{};days.push({date:k,body:x.body??null,sp:x.sp??null,need:x.need??null,hrv:x.hrv??null,rhr:x.rhr??null,sleep:x.sleep??null,strain:strainDay(k)})}
+  const byDate={};nights.forEach((n,i)=>{const b=bodyAt(i);byDate[n.date]={body:b?b.body:null,sp:SP[i],spd:SPD[i],need:need[i],hrv:n.avg_overnight_hrv,rhr:n.resting_heart_rate_bpm,sleep:(n.sleep_hours||n.sleep_seconds/3600)+napCredit(addD(n.date,-1))}});
+  const days=[];for(let i=27;i>=0;i--){const k=addD(today,-i),x=byDate[k]||{};days.push({date:k,body:x.body??null,sp:x.sp??null,spd:x.spd??null,need:x.need??null,hrv:x.hrv??null,rhr:x.rhr??null,sleep:x.sleep??null,strain:strainDay(k)})}
   const b28=nights.slice(-29,-1), spo=b28.map(n=>n.avg_spo2_percent).filter(Boolean);
   const health=[
     {l:"HRV",v:useHRV?last.avg_overnight_hrv:null,u:"ms",lo:useHRV?Math.exp(B.m-1.5*B.s):null,hi:useHRV?Math.exp(B.m+1.5*B.s):null},
     {l:"Resting HR",v:rhr,u:"bpm",lo:B.rM-1.5*B.rS,hi:B.rM+1.5*B.rS},
     {l:"Breathing",v:B.rT,u:"/min",lo:B.rv.length?mean(B.rv)-Math.max(0.7,1.5*sd(B.rv)):null,hi:B.rv.length?mean(B.rv)+Math.max(0.7,1.5*sd(B.rv)):null},
     {l:"Blood oxygen",v:last.avg_spo2_percent,u:"%",lo:spo.length?Math.min(95,mean(spo)-1.5*Math.max(0.7,sd(spo))):null,hi:100}];
-  return{last,score,band,body:B.body,well,loadS,recPct,rem,ratio,gates,noInt,flags,zt:B.zt,z7:B.z7,cv7,cvU,rhr,rM:B.rM,SP:SP[N],need:need[N],debt:debtAfter[N],
+  return{last,score,band,body:B.body,well,loadS,recPct,rem,ratio,gates,noInt,flags,zt:B.zt,z7:B.z7,cv7,cvU,rhr,rM:B.rM,SP:SP[N],SPD:SPD[N],SQ:SQ[N],need:need[N],debt:debtAfter[N],
     onSD:B.onSD,respT:B.rT,respD,hrv:useHRV?last.avg_overnight_hrv:null,hrvBase:useHRV?Math.exp(B.m):null,useHRV,base:B.base,calib:B.base<28,early:B.early,ww,wellRaw,wellMine,wN:wPast.length,ill,strainDay,todayStrain:strainDay(today),nights,ln,m:B.m,s:B.s,lowItem,napT,
     cycle:B.cp,synced:last.date===today,acts,cal:{base,exK,gK},eff,restor,consist,awakeAvg,wakeMed,days,health,tot,aw};
 }
@@ -847,7 +862,7 @@ function render(r){
   $("rScore").textContent=Math.round(r.score);
   $("rCall").textContent=r.noInt&&r.band===2?"Z2 only today":B.call;
   const why=[r.zt==null?"no HRV on this watch, scored from resting HR and sleep":r.zt>=0.5?"HRV above your normal":r.zt<=-0.5?"HRV below your normal":"HRV normal",
-    r.rhr-r.rM<=-1?"resting HR low":r.rhr-r.rM>=2?"resting HR high":"resting HR normal",`slept ${Math.round(r.SP*100)}% of your need`];
+    r.rhr-r.rM<=-1?"resting HR low":r.rhr-r.rM>=2?"resting HR high":"resting HR normal",`sleep score ${Math.round(r.SP*100)}% (slept ${Math.round(r.SPD*100)}% of your need)`];
   if(r.lowItem)why.push("a morning-check item was low, so one level down");
   if(r.cycle)why.push(`${r.cycle.name.toLowerCase()} phase (day ${r.cycle.day}) accounted for`);
   $("rWhy").textContent=why.join(" · ");
@@ -996,7 +1011,7 @@ const dl=k=>new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short
   if(nR){CI=0;rows.push(["Readiness",hr.map(x=>col(x.readiness??null,100,bandCol(x.readiness??null),Math.round(x.readiness)+RL(x.readiness))),hav("readiness"),v=>Math.round(v)])}
   CI=0;const rec=d.map(x=>col(x.body,100,bandCol(x.body),Math.round(x.body)+"%"+RL(x.body)));
   CI=0;const eff=d.map(x=>col(x.strain,100,"var(--st)",`effort ${Math.round(x.strain)}`));
-  CI=0;const slp=d.map(x=>col(x.sp==null?null:x.sp*100,100,"var(--sl)",x.sp==null?"":`${Math.round(x.sp*100)}% · slept ${H(x.sleep)} of ${H(x.need)}`));
+  CI=0;const slp=d.map(x=>col(x.sp==null?null:x.sp*100,100,"var(--sl)",x.sp==null?"":`${Math.round(x.sp*100)}% · slept ${H(x.sleep)} of ${H(x.need)} needed`));
   CI=0;const hrvc=d.map(x=>col(x.hrv,Math.max(80,...d.map(y=>y.hrv||0)),"#c9d2dc",`${Math.round(x.hrv)} ms`));
   // Resting HR: bars start a little below your lowest value so day-to-day changes are visible; teal inside your normal range, orange above it.
   const rv=d.map(x=>x.rhr).filter(v=>v!=null),rlo=rv.length?Math.min(...rv)-4:30,rhi=rv.length?Math.max(...rv)+1:60;
@@ -1098,7 +1113,7 @@ function info(k){
    wellness:["Morning check","How you feel: freshness, muscles, stress and motivation, 1–5 each. Research shows how athletes feel tracks training load as well as or better than many sensors.",r.well==null?"Not done today.":`${Math.round(r.well)} today.${r.lowItem?" One item was 2 or lower, so the call dropped one level.":""}`,"Do it every morning before looking at the numbers, so they don't bias you."],
    load:["Load","Whether your recent training has worn off. The lower of: how much of your recovery time from recent sessions has passed, and your acute vs chronic load balance.",`${Math.round(r.loadS)} today. ${r.rem===0?"Fully recovered from recent sessions.":`About ${Math.round(r.rem)} h of recovery left.`}`,"Low load score = save intensity for later."],
    target:["Effort target","How much total effort fits today, based on the colour.",`Today: ${r.noInt?BANDS[0].tt:B.tt}. You're at ${Math.round(r.todayStrain)}.`,`Green ${BANDS[2].tt} · yellow ${BANDS[1].tt} · red ${BANDS[0].tt}. Stop adding effort once you reach the top.`],
-   sleep:["Sleep score",`Hours slept compared with what you needed. Your need starts from a base for your age and training level (${H(sleepBase())} for you), then goes up after high-effort days and when you carry sleep debt.`,`${Math.round(r.SP*100)}%: ${H((r.tot/3600))} of ${H(r.need)} needed.`,"85%+ is good. Below 70% hurts tomorrow's recovery: use the sleep planner tonight."],
+   sleep:["Sleep score",`How much you slept and how well. 55% is amount: hours slept vs your need (base ${H(sleepBase())} for your age, level and training, more after hard days and with sleep debt). The rest is quality: 15% efficiency (time asleep vs time in bed), 15% deep + REM sleep, 15% going to bed at your usual time.`,(()=>{const q=r.SQ||{},pc=x=>x==null?"–":Math.round(x*100)+"%";return`${Math.round(r.SP*100)}% today. Amount ${pc(q.amount)} (${H(r.tot/3600)} of ${H(r.need)}) · efficiency ${pc(q.eff)} · deep + REM ${pc(q.res)} · timing ${pc(q.tim)}.`})(),"85%+ is good. Below 70% hurts tomorrow's recovery: use the sleep planner tonight."],
    strain:["Effort","How much load you put on your body today, 0–100. Rides use power, runs use pace (if your threshold pace is set), everything else uses heart rate, plus a little for daily life. It's logarithmic: each point is harder to earn.",`${Math.round(r.todayStrain)} today, target ${r.noInt?BANDS[0].tt:B.tt}.`,"Under 45 light · 45–65 moderate · 65–85 hard · 85+ all out."],
    hrv:r.useHRV?["HRV","Heart rate variability: tiny changes in time between heartbeats overnight. Higher than your normal usually means your nervous system has recovered; lower means stress, fatigue or illness.",`${Math.round(r.hrv)} ms vs your normal ${Math.round(r.hrvBase)} ms (${sd(r.zt)}).`,"Compare only with yourself. One low night is noise; several low nights is a signal."]:["HRV","Heart rate variability. Your watch doesn't record it overnight, so Recovery uses resting HR (50%), sleep (30%), breathing (10%) and bedtime regularity (10%) instead.","Not recorded.","Scores still work, but HRV-capable watches catch fatigue a little earlier."],
    hrv7:["7-day HRV","Your HRV averaged over the last 7 nights, against your normal band (± 0.5 SD). It filters out single-night noise and shows the real trend.",`${sd(r.z7)} · ${Math.abs(r.z7)<=0.5?"inside your normal band":r.z7>0?"above your band":"below your band"}.`,"Below the band for 3+ days → cut the week's volume. Rising with steady values → you're adapting."],
