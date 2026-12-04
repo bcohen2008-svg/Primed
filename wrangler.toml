@@ -16,6 +16,6 @@ database_id = "3f017d41-7c67-4612-81a2-968ff0cd3a89"
 [triggers]
 crons = ["17 3 * * *"]   # daily clean-up of expired sessions / oauth states
 
-[vars]
-# Not secret. Secrets (GARMIN_CLIENT_SECRET, TOKEN_KEY, PUSH_KEY, ADMIN_KEY) are set in the Cloudflare dashboard.
-GARMIN_CLIENT_ID = "SET_ME"
+# All settings (GARMIN_CLIENT_ID, GARMIN_CLIENT_SECRET, TOKEN_KEY, PUSH_KEY, ADMIN_KEY) are Secrets set in the
+# Cloudflare dashboard, so deploys never overwrite them.
+keep_vars = true

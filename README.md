@@ -8,7 +8,7 @@ Training-readiness app for runners and cyclists, built on Garmin data.
 
 ## Cloudflare settings
 Variables (Settings → Variables and Secrets of the `primed-api` Worker):
-- `GARMIN_CLIENT_ID` (plain text) – from the Garmin developer portal
+- `GARMIN_CLIENT_ID` (secret) – from the Garmin developer portal
 - `GARMIN_CLIENT_SECRET` (secret)
 - `TOKEN_KEY` (secret) – any long random string; encrypts Garmin tokens at rest
 - `PUSH_KEY` (secret) – random string; part of the Garmin push URL
