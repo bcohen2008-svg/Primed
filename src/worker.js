@@ -262,13 +262,30 @@ async function sleepNights(env, uid, a, b) {
   const [sl, hr, dl] = await Promise.all([rows(env, uid, "sleeps", a, b), rows(env, uid, "hrv", a, b), rows(env, uid, "dailies", a, b)]);
   const hrvBy = Object.fromEntries(hr.map((h) => [h.calendarDate, h.lastNightAvg]));
   const rhrBy = Object.fromEntries(dl.map((d) => [d.calendarDate, d.restingHeartRateInBeatsPerMinute]));
-  const byDay = {};
-  for (const s of sl) { const d = s.calendarDate; if (!d) continue; if (!byDay[d] || (s.durationInSeconds || 0) > (byDay[d].durationInSeconds || 0)) byDay[d] = s; }
+  const byDay = {}, all = {};
+  for (const s of sl) { const d = s.calendarDate; if (!d) continue; (all[d] = all[d] || []).push(s); if (!byDay[d] || (s.durationInSeconds || 0) > (byDay[d].durationInSeconds || 0)) byDay[d] = s; }
+  // Naps Garmin detected on day d (after that morning's wake-up): separate short sleep summaries for the same date that
+  // start after the main sleep ended, plus any nap list Garmin includes in the summary itself.
+  const napsOf = (d) => {
+    const main = byDay[d], end = main && main.startTimeInSeconds != null ? main.startTimeInSeconds + (main.durationInSeconds || 0) + (main.awakeDurationInSeconds || 0) : null, out = [];
+    for (const x of all[d] || []) {
+      if (x === main) continue;
+      const isNap = /nap/i.test(String(x.sleepType || x.type || x.validation || "")) || ((x.durationInSeconds || 0) < 3 * 3600 && end != null && x.startTimeInSeconds > end);
+      if (isNap && x.durationInSeconds > 0) out.push({ start: x.startTimeInSeconds, off: x.startTimeOffsetInSeconds || 0, sec: x.durationInSeconds });
+    }
+    for (const list of [main?.naps, main?.napList, main?.dailyNapDTOS]) if (Array.isArray(list)) for (const n of list) {
+      const sec = n.durationInSeconds ?? n.napTimeSec ?? n.napTimeSeconds ?? 0, st = n.startTimeInSeconds ?? (n.napStartTimestampGMT ? Date.parse(n.napStartTimestampGMT) / 1000 : null);
+      if (sec > 0 && !out.some((o) => st != null && o.start != null && Math.abs(o.start - st) < 1800)) out.push({ start: st, off: n.startTimeOffsetInSeconds ?? main.startTimeOffsetInSeconds ?? 0, sec });
+    }
+    if (!out.length && main?.napTimeSeconds > 0) out.push({ start: null, off: 0, sec: main.napTimeSeconds });
+    return out.map((o) => ({ start_local: o.start != null ? new Date((o.start + o.off) * 1000).toISOString().slice(11, 16) : null, seconds: o.sec }));
+  };
   return Object.values(byDay).sort((x, y) => (x.calendarDate < y.calendarDate ? -1 : 1)).map((s) => {
     const dur = s.durationInSeconds || 0, awake = s.awakeDurationInSeconds || 0, start = s.startTimeInSeconds;
     const spo2 = offsetMean(s.timeOffsetSleepSpo2), resp = offsetMean(s.timeOffsetSleepRespiration);
+    const naps = napsOf(s.calendarDate);
     return {
-      date: s.calendarDate, sleep_seconds: dur, nap_seconds: 0,
+      date: s.calendarDate, sleep_seconds: dur, nap_seconds: naps.reduce((a, n) => a + n.seconds, 0), naps,
       sleep_start: start != null ? start * 1000 : null, sleep_end: start != null ? (start + dur + awake) * 1000 : null,
       sleep_score: s.overallSleepScore?.value ?? null,
       deep_sleep_seconds: s.deepSleepDurationInSeconds || 0, light_sleep_seconds: s.lightSleepDurationInSeconds || 0,
