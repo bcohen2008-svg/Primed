@@ -193,6 +193,7 @@ button{cursor:pointer}
 </style>
 <section data-view="today">
   <div class="card" id="installCard" hidden style="border-color:var(--st)"><div style="display:flex;gap:12px;align-items:flex-start"><img src="/icon-192.png" alt="" width="44" height="44" style="border-radius:11px;flex:none"><div style="flex:1;min-width:0"><b>Put Primed on your Home Screen</b><div class="small mute" id="installHow" style="margin-top:2px"></div></div><button type="button" id="installX" aria-label="Dismiss" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div><button type="button" class="primary" id="installBtn" hidden style="margin-top:10px">Install Primed</button></div>
+  <div class="card" id="calibCard" hidden></div>
   <div class="card call" id="callCard" data-i="readiness">
     <h2>Today's call</h2>
     <div class="gsrc" aria-label="Data source"></div>
@@ -1423,7 +1424,24 @@ async function load(fresh){
     $("fresh").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})+" from Garmin.";
   }catch(e){logErr("load",e);$("rCall").textContent="No data yet";banner(errText(e),true);if(["server_not_connected","not_in_manifest"].includes(e&&e.code)&&!location.hash)location.hash="#welcome"}
 }
-function rescore(){if(!DATA)return;try{const r=engine(DATA);render(r);persist(r)}catch(e){if(!(e&&e.code==="few"))logErr("engine",e);if(e&&e.calib!=null){$("rScore").textContent="–";$("rScore").classList.remove("sk")}$("rCall").textContent=e&&e.calib!=null?`Calibrating · night ${e.calib} of ${MINN}`:"Can't score yet";banner(errText(e),!(e&&e.code==="few"))}}
+// New users: a proper "getting started" card instead of skeletons until the first 8 nights are in.
+function renderCalib(n){
+  $("callCard").hidden=true;$("dials").hidden=true;$("calibCard").hidden=false;banner("");
+  $("dateL").textContent="Calibrating";
+  const first=addD(today,MINN-n),fmt=d=>new Date(d+"T12:00:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});
+  const got=DATA&&DATA.steps&&DATA.steps.length?"Data is arriving from your watch.":"Your watch hasn't sent data yet. Open Garmin Connect on your phone to sync.";
+  const prof=!(OVER.dob||G.dob);
+  $("calibCard").innerHTML=`<h2>Getting to know you</h2>
+   <div class="callrow"><span class="score num" style="color:var(--sl)">${n}<span style="font-size:.4em;color:var(--mute)"> / ${MINN}</span></span><span class="verb">nights</span></div>
+   <div class="meter" style="margin:8px 0 14px"><span style="width:${n/MINN*100}%;background:var(--sl)"></span></div>
+   <div style="line-height:1.9">✅ Garmin connected<br>${DATA&&DATA.steps&&DATA.steps.length?"✅":"⏳"} ${esc(got)}<br>🌙 Wear your watch to sleep tonight<br>${prof?"⬜ <a href=\"#profile\" style=\"color:var(--st)\">Add your details in Profile</a> (birthday, weight, max HR, FTP)":"✅ Profile filled in"}</div>
+   <p class="small mute" style="margin:12px 0 0">Primed compares every morning with your own normal, so it needs ${MINN} nights before the first score, about ${fmt(first)}. It becomes fully personal after 4 weeks. Garmin doesn't share past data with new apps, so it starts from tonight.</p>
+   <div class="btnrow" style="margin-top:12px"><button type="button" id="calibDemo">See what it will look like</button></div>`;
+  $("calibDemo").onclick=()=>startDemo();
+  $("planBody").textContent=(DATA&&DATA.planErr)||"Your planned workouts will show here.";
+  if(!renderCalib.toured){renderCalib.toured=1;setTimeout(()=>tourOpen(false),600)}
+}
+function rescore(){$("calibCard").hidden=true;$("callCard").hidden=false;$("dials").hidden=false;if(!DATA)return;try{const r=engine(DATA);render(r);persist(r)}catch(e){if(!(e&&e.code==="few"))logErr("engine",e);if(e&&e.calib!=null){$("rScore").textContent="–";$("rScore").classList.remove("sk");renderCalib(e.calib);return}$("rCall").textContent=e&&e.calib!=null?`Calibrating · night ${e.calib} of ${MINN}`:"Can't score yet";banner(errText(e),!(e&&e.code==="few"))}}
 async function persist(r){
   if(!db||!r||DEMO)return;const V=vo2();
   const rec={date:r.last.date,readiness:Math.round(r.score),body:Math.round(r.body),wellness:r.well==null?null:Math.round(r.well),load:Math.round(r.loadS),
@@ -1467,7 +1485,7 @@ async function boot(){
   }else{LOGS=LS.get("logs")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
   if(WEB)setTimeout(paintInstall,800);
   if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m&&m.device){DEV=String(m.device).replace(/^garmin\s*/i,"");paintSrc()}}).catch(()=>{});
-  if(WEB&&WEB.signedIn()&&!OVER.dob&&!G.dob)setTimeout(()=>{if(!$("banner").textContent)banner("Add your birthday, weight, max HR and FTP in Profile so your scores are accurate. Garmin doesn't share them with apps.")},1500);
+  if(WEB&&WEB.signedIn()&&!OVER.dob&&!G.dob)setTimeout(()=>{if(!$("banner").textContent&&$("calibCard").hidden)banner("Add your birthday, weight, max HR and FTP in Profile so your scores are accurate. Garmin doesn't share them with apps.")},1500);
   load(false);
 }
 boot();
