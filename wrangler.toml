@@ -14,7 +14,7 @@ database_name = "primed"
 database_id = "3f017d41-7c67-4612-81a2-968ff0cd3a89"
 
 [triggers]
-crons = ["17 3 * * *"]   # daily clean-up of expired sessions / oauth states
+crons = ["7 * * * *"]   # hourly: failsafe monitors + clean-up
 
 # All settings (GARMIN_CLIENT_ID, GARMIN_CLIENT_SECRET, TOKEN_KEY, PUSH_KEY, ADMIN_KEY) are Secrets set in the
 # Cloudflare dashboard, so deploys never overwrite them.

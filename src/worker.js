@@ -144,12 +144,12 @@ async function garminPush(req, env, key) {
     const r = await env.DB.prepare("SELECT id FROM users WHERE garmin_user_id = ?").bind(gid).first();
     map.set(gid, r ? r.id : null); return r ? r.id : null;
   };
-  const stmts = [];
+  const stmts = [];let unknown = 0;
   for (const [kind, items] of Object.entries(body || {})) {
     if (!Array.isArray(items)) continue;
     for (const it of items) {
       const uid = it && it.userId != null ? await ourId(it.userId) : null;
-      if (!uid) continue;
+      if (!uid) { if (kind !== "deregistrations") unknown++; continue; }
       if (kind === "deregistrations") { stmts.push(...deleteUserStmts(env, uid)); continue; }
       let stored = it;
       if (kind === "activityDetails") {
@@ -165,6 +165,7 @@ async function garminPush(req, env, key) {
     }
   }
   for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
+  if (unknown) await logFault(env, null, "garmin_push", "unknown_user", `${unknown} item(s) for Garmin users not in Primed (kinds: ${Object.keys(body || {}).join(", ")})`);
   return json({ ok: true, stored: stmts.length });
 }
 
@@ -297,7 +298,7 @@ export default {
 
       if (p === "/api/admin/faults") { // owner's fault feed: /api/admin/faults?key=ADMIN_KEY&since=<ms>
         if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
-        const since = +url.searchParams.get("since") || now() - 3600e3;
+        const since = url.searchParams.has("since") ? +url.searchParams.get("since") || 0 : now() - 3600e3;
         const r = await env.DB.prepare("SELECT * FROM faults WHERE at >= ? ORDER BY at DESC LIMIT 200").bind(since).all();
         const users = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
         return json({ faults: r.results || [], users: users?.n ?? 0 });
@@ -351,6 +352,19 @@ export default {
     }
   },
   async scheduled(_ev, env) {
+    // Failsafe monitors: anything odd becomes a fault, which the owner's hourly alert picks up.
+    try {
+      const silent = await env.DB.prepare(`SELECT u.id, u.created_at, (SELECT MAX(received_at) FROM garmin_data g WHERE g.user_id = u.id) AS last
+        FROM users u WHERE u.created_at < ?`).bind(now() - 36 * 3600e3).all();
+      for (const u of silent.results || []) {
+        if (!u.last || u.last < now() - 36 * 3600e3) {
+          const already = await env.DB.prepare("SELECT 1 FROM faults WHERE code = 'no_garmin_data' AND user_id = ? AND at > ?").bind(u.id, now() - 24 * 3600e3).first();
+          if (!already) await logFault(env, u.id, "monitor", "no_garmin_data", u.last ? `No Garmin data for ${Math.round((now() - u.last) / 3600e3)} h` : "Connected 36 h+ ago but Garmin has never sent data. Check the push endpoints in Garmin's API configuration tool.");
+        }
+      }
+      const exp = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE refresh_expires IS NOT NULL AND refresh_expires < ?").bind(now() + 3 * 864e5).first();
+      if (exp && exp.n) await logFault(env, null, "monitor", "garmin_refresh_expiring", `${exp.n} user(s) need to reconnect Garmin within 3 days`);
+    } catch (e) { await logFault(env, null, "monitor", "monitor_failed", String(e.message || e)); }
     await env.DB.batch([
       env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(now()),
       env.DB.prepare("DELETE FROM oauth_state WHERE created_at < ?").bind(now() - 3600e3),
