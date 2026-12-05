@@ -354,6 +354,7 @@ button{cursor:pointer}
   <p class="small mute" style="margin-top:-4px">Garmin doesn't share these with apps. They set your sleep need, effort and calories. 30 seconds, and you can change them in Profile.</p>
   <div class="seg3" id="suSport" style="margin-bottom:10px"><button type="button" data-s="ride">Cycling</button><button type="button" data-s="run">Running</button><button type="button" data-s="both" aria-pressed="true">Both</button></div>
   <div class="form">
+    <label>First name (optional)<input id="suName" type="text" maxlength="40" autocomplete="given-name" placeholder="so emails can say hi"></label>
     <label>Date of birth<input id="suDob" type="date"></label>
     <label>Sex<select id="suSex"><option value="m">Male</option><option value="f">Female</option></select></label>
     <label>Weight (kg)<input id="suKg" type="number" inputmode="decimal" step="0.1" placeholder="e.g. 70"></label>
@@ -467,7 +468,8 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
   <div class="card" id="watchCard"><h2>Your Garmin devices</h2><div class="small mute" style="margin-bottom:8px" id="watchTxt">Garmin tells Greenlit which device recorded each activity, but not which watch recorded your sleep. Add it so your data is labelled correctly.</div>
     <input id="watchIn" type="text" maxlength="40" placeholder="Watch you sleep with, e.g. fenix 7X" style="width:100%;box-sizing:border-box">
     <button type="button" id="watchSave" style="width:100%;margin-top:8px">Save</button><div class="small" id="watchMsg" style="margin-top:6px"></div></div>
-  <div class="card" id="emailCard" hidden><h2>Email</h2><div class="small mute" style="margin-bottom:8px">Optional. Used for important account messages, and for updates only if you tick the box.</div>
+  <div class="card" id="emailCard" hidden><h2>Name and email</h2><div class="small mute" style="margin-bottom:8px">Optional. Used for important account messages, and for updates only if you tick the box.</div>
+    <input id="emName" type="text" maxlength="40" autocomplete="given-name" placeholder="First name" style="width:100%;box-sizing:border-box;margin-bottom:8px">
     <input id="emEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" style="width:100%;box-sizing:border-box">
     <label class="small" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="emUpd" style="width:auto;min-height:0;margin-top:3px"> Email me Greenlit updates and new features</label>
     <button type="button" id="emSave" style="width:100%;margin-top:8px">Save email</button><div class="small" id="emMsg" style="margin-top:6px"></div></div>
@@ -1576,10 +1578,10 @@ $("watchSave").addEventListener("click",()=>{const v=$("watchIn").value.trim().r
   if(!DEMO)saveProfile();paintSrc();paintWatch();$("watchMsg").style.color="var(--sl)";$("watchMsg").textContent="Saved: "+SRC()});
 // Optional email (web version).
 var ME_EMAIL=null;
-function paintEmail(){const c=$("emailCard");if(!c)return;c.hidden=!(WEB&&!DEMO&&WEB.signedIn());if(c.hidden||!ME_EMAIL)return;$("emEmail").value=ME_EMAIL.email||"";$("emUpd").checked=!!ME_EMAIL.emailUpdates}
+function paintEmail(){const c=$("emailCard");if(!c)return;c.hidden=!(WEB&&!DEMO&&WEB.signedIn());if(c.hidden||!ME_EMAIL)return;$("emEmail").value=ME_EMAIL.email||"";$("emName").value=ME_EMAIL.name||"";$("emUpd").checked=!!ME_EMAIL.emailUpdates}
 if(WEB){$("emSave").addEventListener("click",async()=>{const e=$("emEmail").value.trim(),m=$("emMsg");
   if(e&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)){m.style.color="var(--mute)";m.textContent="That email doesn't look right.";return}
-  try{ME_EMAIL=await WEB.api("/api/me/email",{method:"POST",body:JSON.stringify({email:e,updates:$("emUpd").checked})});m.style.color="var(--sl)";m.textContent=e?"Saved.":"Email removed."}
+  try{ME_EMAIL=await WEB.api("/api/me/email",{method:"POST",body:JSON.stringify({email:e,updates:$("emUpd").checked,name:$("emName").value.trim().slice(0,40)})});m.style.color="var(--sl)";m.textContent=e?"Saved.":"Saved (no email)."}
   catch(err){m.style.color="var(--bad,#ff6b6b)";m.textContent="Couldn't save. Try again."}})}
 // Feedback (web version): stored with the fault log, so it reaches the owner's hourly alert.
 if(WEB){$("fbCard").hidden=false;$("fbSend").addEventListener("click",async()=>{const t=$("fbText").value.trim(),m=$("fbMsg");
@@ -1620,7 +1622,8 @@ $("suSave").addEventListener("click",()=>{const v=id=>$(id).value.trim(),m=$("su
   if(v("suHr")&&!(hr>=140&&hr<=235)){m.textContent="Max heart rate should be 140–235, or leave it empty.";return}
   const em=v("suEmail");if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){m.textContent="That email doesn't look right, or leave it empty.";return}
   m.textContent="";
-  if(em)WEB.api("/api/me/email",{method:"POST",body:JSON.stringify({email:em,updates:$("suUpd").checked})}).then(r=>{ME_EMAIL=r;paintEmail()}).catch(e=>logErr("save_email",e));
+  const nm=v("suName").slice(0,40);
+  if(em||nm)WEB.api("/api/me/email",{method:"POST",body:JSON.stringify({email:em,updates:$("suUpd").checked,name:nm})}).then(r=>{ME_EMAIL=r;paintEmail()}).catch(e=>logErr("save_email",e));
   // fill the Profile form and save through it, so validation and storage are the same as there
   const sp=document.querySelector("#suSport button[aria-pressed=true]");if(sp){const b=document.querySelector(`#sportSeg button[data-s="${sp.dataset.s}"]`);if(b)b.click()}
   if($("fUnits").value!=="metric"){$("fUnits").value="metric";$("fUnits").dispatchEvent(new Event("change"))}
@@ -1799,7 +1802,7 @@ async function boot(){
     if(!Object.keys(LOGS).length)LOGS=LS.get("logs")||{};
   }else{LOGS=LS.get("logs")||{};WH=LS.get("wellhist")||{};NAPS=LS.get("naps")||{};MANPLAN=LS.get("manplan")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
   if(WEB){setTimeout(paintInstall,800);setTimeout(paintPush,900)}
-  if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m){DEVS=Array.isArray(m.devices)?m.devices:[];if(m.device)DEV=String(m.device);paintSrc();paintWatch()}paintHist(m);ME_EMAIL={email:m&&m.email,emailUpdates:m&&m.emailUpdates};paintEmail()}).catch(()=>{});
+  if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m){DEVS=Array.isArray(m.devices)?m.devices:[];if(m.device)DEV=String(m.device);paintSrc();paintWatch()}paintHist(m);ME_EMAIL={email:m&&m.email,emailUpdates:m&&m.emailUpdates,name:m&&m.name};paintEmail()}).catch(()=>{});
   if(WEB&&WEB.signedIn()&&!OVER.dob&&!G.dob)setTimeout(()=>{if(!$("banner").textContent&&$("calibCard").hidden&&$("setup").hidden)banner("Add your birthday, weight, max HR and FTP in Profile so your scores are accurate. Garmin doesn't share them with apps.")},1500);
   load(false);
 }

@@ -469,7 +469,7 @@ export default {
           const bf = await env.DB.prepare("SELECT json FROM app_state WHERE user_id = ? AND key = '_backfill'").bind(user.id).first();
           // Garmin names the device only on activities (not on sleep/daily summaries), so list the activity devices.
           const dv = ((await env.DB.prepare("SELECT DISTINCT json_extract(json, '$.deviceName') AS d FROM garmin_data WHERE user_id = ? AND kind = 'activities' AND json_extract(json, '$.deviceName') IS NOT NULL").bind(user.id).all()).results || []).map((r) => r.d).filter(Boolean);
-          return json({ devices: dv, email: user.email || null, emailUpdates: !!user.email_updates, history: pm ? pm.includes("HISTORICAL_DATA_EXPORT") : null, backfill: bf ? JSON.parse(bf.json) : null, id: user.id, device: user.device, owner: !!env.OWNER_GARMIN_ID && user.garmin_user_id === env.OWNER_GARMIN_ID, nights: n?.n || 0, lastNight: n?.last || null, createdAt: user.created_at });
+          return json({ devices: dv, name: user.first_name || null, email: user.email || null, emailUpdates: !!user.email_updates, history: pm ? pm.includes("HISTORICAL_DATA_EXPORT") : null, backfill: bf ? JSON.parse(bf.json) : null, id: user.id, device: user.device, owner: !!env.OWNER_GARMIN_ID && user.garmin_user_id === env.OWNER_GARMIN_ID, nights: n?.n || 0, lastNight: n?.last || null, createdAt: user.created_at });
         }
         if (p === "/api/me" && m === "DELETE") return deleteAccount(env, user);
         if (p === "/api/backfill" && m === "POST") {
@@ -486,12 +486,13 @@ export default {
         if (p === "/api/me/email" && m === "POST") { // optional email: account notices, and product updates only if opted in
           const b = await req.json().catch(() => ({})), e = String(b.email || "").trim().toLowerCase().slice(0, 200);
           if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return err(400, "bad_email", "That email doesn't look right.");
-          await env.DB.prepare("UPDATE users SET email = ?, email_updates = ?, email_at = ? WHERE id = ?").bind(e || null, e && b.updates ? 1 : 0, now(), user.id).run();
+          const nm = String(b.name || "").trim().slice(0, 40) || null;
+          await env.DB.prepare("UPDATE users SET email = ?, email_updates = ?, email_at = ?, first_name = ? WHERE id = ?").bind(e || null, e && b.updates ? 1 : 0, now(), nm, user.id).run();
           if (e && e !== (user.email || "")) { // new or changed address: send the welcome email
-            const w = welcomeEmail();
+            const w = welcomeEmail(nm);
             ctxRef.ctx?.waitUntil(sendEmail(env, { to: e, ...w, uid: user.id }).then((r) => { if (!r.ok) return logFault(env, user.id, "email", "welcome_failed", r.error); }));
           }
-          return json({ ok: true, email: e || null, emailUpdates: !!(e && b.updates) });
+          return json({ ok: true, email: e || null, emailUpdates: !!(e && b.updates), name: nm });
         }
         if (p === "/api/push/key" && m === "GET") return json({ key: (await vapid(env)).pub });
         if (p === "/api/push/subscribe" && m === "POST") {

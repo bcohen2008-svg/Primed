@@ -39,10 +39,10 @@ export async function sendEmail(env, { to, subject, title, html, text, uid, mark
   return r.ok ? { ok: true } : { ok: false, error: `http_${r.status}: ${(await r.text().catch(() => "")).slice(0, 200)}` };
 }
 
-export function welcomeEmail() {
+export function welcomeEmail(name) {
   return {
     subject: "Welcome to Greenlit",
-    title: "You're in. Here's how to get the most out of Greenlit",
+    title: name ? `Welcome, ${name}! Here's how to get the most out of Greenlit` : "You're in. Here's how to get the most out of Greenlit",
     html: `<p>Thanks for adding your email. A few tips for your first weeks:</p>
 <ul style="padding-left:18px">
 <li><b>Wear your watch to sleep.</b> Your score comes from last night's HRV, resting heart rate and sleep.</li>
