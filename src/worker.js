@@ -488,9 +488,12 @@ export default {
           if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return err(400, "bad_email", "That email doesn't look right.");
           const nm = String(b.name || "").trim().slice(0, 40) || null;
           await env.DB.prepare("UPDATE users SET email = ?, email_updates = ?, email_at = ?, first_name = ? WHERE id = ?").bind(e || null, e && b.updates ? 1 : 0, now(), nm, user.id).run();
-          if (e && e !== (user.email || "")) { // new or changed address: send the welcome email
+          if (e && (e !== (user.email || "") || !user.welcome_at)) { // new/changed address, or never welcomed: send the welcome email
             const w = welcomeEmail(nm);
-            ctxRef.ctx?.waitUntil(sendEmail(env, { to: e, ...w, uid: user.id }).then((r) => { if (!r.ok) return logFault(env, user.id, "email", "welcome_failed", r.error); }));
+            ctxRef.ctx?.waitUntil(sendEmail(env, { to: e, ...w, uid: user.id }).then(async (r) => {
+              if (r.ok) await env.DB.prepare("UPDATE users SET welcome_at = ? WHERE id = ?").bind(now(), user.id).run();
+              else await logFault(env, user.id, "email", "welcome_failed", r.error);
+            }));
           }
           return json({ ok: true, email: e || null, emailUpdates: !!(e && b.updates), name: nm });
         }
