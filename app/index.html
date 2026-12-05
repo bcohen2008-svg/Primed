@@ -893,6 +893,11 @@ function render(r){
   if(r.lowItem)why.push("a morning-check item was low, so one level down");
   if(r.cycle)why.push(`${r.cycle.name.toLowerCase()} phase (day ${r.cycle.day}) accounted for`);
   $("rWhy").textContent=why.join(" · ");
+  // Readiness is a morning measure (like WHOOP Recovery) and stays fixed. What changes during the day is how much of
+  // today's effort target you've used, so the call updates once you reach or pass it.
+  const eff=Math.round(r.todayStrain);
+  if(eff>=tg[1]){$("rCall").textContent="Done for today";$("rWhy").textContent=`Morning score ${Math.round(r.score)}. Today's effort ${eff} is past your target (${tg[0]}–${tg[1]}): time to recover. Eat, drink, and aim for bed on time tonight.`}
+  else if(eff>=tg[0]){$("rCall").textContent="Target reached";$("rWhy").textContent=`Morning score ${Math.round(r.score)}. Today's effort ${eff} is inside your target (${tg[0]}–${tg[1]}). If you do more, keep it easy and short.`}
   $("calibNote").hidden=!r.calib;if(r.calib)$("calibNote").textContent=r.early?`Early score · night ${r.base+1}. For now it leans on your sleep and your morning check (${Math.round(r.ww*100)}% of the score); HRV and heart rate count more each night as Primed learns your normal. Fully personal after 4 weeks.`:`Calibrating · ${r.base} of 28 nights in your baseline. Scores stay closer to the middle until then.`;
   $("pBody").textContent=Math.round(r.body);$("pWell").textContent=r.well==null?"–":Math.round(r.well);
   $("pLoad").textContent=Math.round(r.loadS);$("pTarget").textContent=r.noInt?BANDS[0].tt:B.tt;
@@ -1071,25 +1076,45 @@ function renderPlan(r){
 
 // Web version: Garmin doesn't share planned workouts with apps, so you tell Primed what's on today (type + length)
 // and get the same verdict as a synced workout. Average intensity per type (as a fraction of threshold) sets the load.
-const MP_TYPES=[["Rest",-1],["Recovery",0],["Endurance",1],["Tempo",2],["Threshold",3],["VO2 / intervals",4]],MP_IF=[.5,.65,.75,.8,.82],MP_MIN=[45,60,90,120,180,240];
+const MP_TYPES=[["Rest",-1],["Recovery",0],["Endurance",1],["Tempo",2],["Threshold",3],["VO2 / intervals",4],["Strength",5]],MP_IF=[.5,.65,.75,.8,.82,.6],MP_MIN=[45,60,90,120,180,240];
 let MPDRAFT=null;
-function renderManPlan(r){const b=$("planBody"),card=$("planCard"),m=MANPLAN[today];
+const mpList=()=>{const v=MANPLAN[today];return v==null?[]:Array.isArray(v)?v:[v]};
+function renderManPlan(r){const b=$("planBody"),card=$("planCard"),L=mpList();
+  // today's real sessions (15+ min), in order: the 1st planned session is done once the 1st activity exists, and so on
+  const done=(r.acts||[]).filter(a=>a.day===today&&a.min>=15).sort((x,y)=>x.st-y.st);
+  const isStr=a=>/strength|weight/i.test(a.type||""),qS=done.filter(isStr),qC=done.filter(a=>!isStr(a));
+  if(L.length&&!MPDRAFT){const left=Math.max(0,(r.noInt?BANDS[0].t:BANDS[r.band].t)[1]-r.todayStrain);
+    b.innerHTML=L.map((m,i)=>{
+      if(m.cls<0)return`<div class="wk"><b>Rest day</b></div><div class="verdict" style="color:var(--g)">Enjoy it</div><div class="instead">${esc(r.band===2&&!r.noInt?"You're recovered enough to train, but a planned rest day is part of the plan. Easy walking or mobility is fine.":"Good call: recovery is what makes the hard days work.")}</div>`;
+      const name=MP_TYPES.find(t=>t[1]===m.cls)[0],act=(m.cls===5?qS:qC).shift();   // strength matches strength, the rest match rides/runs
+      if(act)return`<div class="wk"><b>${esc(name)}</b><span class="up">Done ✓</span></div><div class="small mute">${esc(act.activity_name||act.name||"Session")} · ${hm(act.min*60)} · effort ${Math.round(act.strain)}</div>`;
+      const secs=m.min*60,IF=MP_IF[m.cls],tss=secs*IF*IF/36,str=m.cls===5,a={cls:str?1:m.cls,secs,tss,known:true,strain:str?strainOf(1.8*m.min+30):strainOf(2*tss+30)};
+      // a later session is judged on what's left of today's effort target
+      let v=str?(ILL==="body"?{k:"no",t:"Not today",x:"You have fever or body symptoms: rest."}:r.noInt||r.band===0?{k:"mod",t:"Keep it light",x:"Low readiness: mobility or light weights only, no heavy sets or failure."}:{k:"go",t:"Good to go",x:r.band===2?"Green day: a full strength session fits.":"Yellow day: do it, but stop 2–3 reps short of failure."}):verdict(r,a,null);if(done.length&&a.strain>left+5)v={k:left<5?"no":"mod",t:left<5?"Skip it":"Go, but shorter",x:left<5?`You've already used today's effort target (${Math.round(r.todayStrain)}). Skip this one or make it a 20–30 min easy spin.`:`About ${Math.round(left)} effort left today. Do ${hm(Math.max(1200,Math.min(secs,capSecs({...a,tss:a.secs*.42/36},Math.max(20,left)))))} easy instead of ${hm(secs)}.`};
+      card.classList.add(v.k);
+      return`<div class="wk"><b>${esc(name)}</b><span class="small mute">${hm(secs)} · ~${Math.round(a.strain)} effort</span></div><div class="verdict" style="color:${v.k==="go"?"var(--g)":v.k==="mod"?"var(--y)":"var(--r)"}">${esc(v.t)}</div><div class="instead">${esc(v.x)}</div>`}).join('<div style="height:1px;background:var(--line);margin:12px 0"></div>')
+      +`<div class="btnrow" style="margin-top:10px;gap:8px"><button type="button" class="mpEdit" style="width:auto;min-height:36px;padding:0 14px">Change</button><button type="button" class="mpAdd" style="width:auto;min-height:36px;padding:0 14px">+ Add another workout</button></div>`;return}
+  const m=null;
   if(m&&!MPDRAFT){
     if(m.cls<0){b.innerHTML=`<div class="wk"><b>Rest day</b></div><div class="verdict" style="color:var(--g)">Enjoy it</div><div class="instead">${esc(r.band===2&&!r.noInt?"You're recovered enough to train, but a planned rest day is part of the plan. Easy walking or mobility is fine.":"Good call: recovery is what makes the hard days work.")}</div><button type="button" class="mpEdit" style="width:auto;margin-top:10px;min-height:36px;padding:0 14px">Change</button>`;return}
     const secs=m.min*60,IF=MP_IF[m.cls],tss=secs*IF*IF/36,a={cls:m.cls,secs,tss,known:true,strain:strainOf(2*tss+30)},v=verdict(r,a,null);card.classList.add(v.k);
     b.innerHTML=`<div class="wk"><b>${esc(MP_TYPES.find(t=>t[1]===m.cls)[0])}</b><span class="small mute">${hm(secs)} · ~${Math.round(a.strain)} effort</span></div><div class="verdict" style="color:${v.k==="go"?"var(--g)":v.k==="mod"?"var(--y)":"var(--r)"}">${esc(v.t)}</div><div class="instead">${esc(v.x)}</div><button type="button" class="mpEdit" style="width:auto;margin-top:10px;min-height:36px;padding:0 14px">Change</button>`;return}
-  const d=MPDRAFT||(MPDRAFT={cls:m?m.cls:null,min:m&&m.min||90});
+  const d=MPDRAFT||(MPDRAFT={cls:null,min:90});
   b.innerHTML=`<div class="small mute" style="margin-bottom:8px">What's planned today? Primed will tell you whether to do it as planned, shorten it or swap it.</div>
     <div class="seg3" id="mpType">${MP_TYPES.map(([n,c])=>`<button type="button" data-c="${c}" aria-pressed="${d.cls===c}">${n}</button>`).join("")}</div>
     ${d.cls!=null&&d.cls>=0?`<div class="small mute" style="margin:10px 0 6px">How long?</div><div class="seg3" id="mpMin">${MP_MIN.map(x=>`<button type="button" data-m="${x}" aria-pressed="${d.min===x}">${hm(x*60)}</button>`).join("")}</div>`:""}
-    <button type="button" class="primary" id="mpSave" style="margin-top:12px" ${d.cls==null?"disabled":""}>Check it</button>${m?'<button type="button" id="mpClear" style="width:100%;margin-top:8px;border:none;background:none;color:var(--mute)">Nothing planned</button>':""}`}
+    <button type="button" class="primary" id="mpSave" style="margin-top:12px" ${d.cls==null?"disabled":""}>${d.add?"Add workout":"Check it"}</button>${L.length?`<button type="button" id="mpCancel" style="width:100%;margin-top:8px;border:none;background:none;color:var(--mute)">Cancel</button>`:""}${L.length&&!d.add?'<button type="button" id="mpClear" style="width:100%;margin-top:4px;border:none;background:none;color:var(--mute)">Nothing planned</button>':""}`}
 async function saveManPlan(){if(DEMO)return;const keep=addD(today,-14);Object.keys(MANPLAN).forEach(k=>{if(k<keep)delete MANPLAN[k]});LS.set("manplan",MANPLAN);const d=udoc("manplan");if(d)try{await d.set({p:MANPLAN})}catch(e){logErr("save_manplan",e)}}
 document.addEventListener("click",e=>{const t=e.target;if(!t.closest||!t.closest("#planBody"))return;
   const ty=t.closest("#mpType button"),mn=t.closest("#mpMin button");
-  if(t.closest(".mpEdit")){MPDRAFT={...MANPLAN[today]};renderPlan(R);return}
+  if(t.closest(".mpEdit")){const L=mpList(),last=L[L.length-1]||{};MPDRAFT={cls:last.cls,min:last.min||90,edit:L.length-1};renderPlan(R);return}
+  if(t.closest(".mpAdd")){MPDRAFT={cls:null,min:60,add:true};renderPlan(R);return}
+  if(t.id==="mpCancel"){MPDRAFT=null;renderPlan(R);return}
   if(ty){MPDRAFT=MPDRAFT||{min:90};MPDRAFT.cls=+ty.dataset.c;renderPlan(R);return}
   if(mn){MPDRAFT.min=+mn.dataset.m;renderPlan(R);return}
-  if(t.id==="mpSave"&&MPDRAFT&&MPDRAFT.cls!=null){MANPLAN[today]={cls:MPDRAFT.cls,min:MPDRAFT.min||90};MPDRAFT=null;saveManPlan();renderPlan(R);return}
+  if(t.id==="mpSave"&&MPDRAFT&&MPDRAFT.cls!=null){const L=mpList().slice(),it={cls:MPDRAFT.cls,min:MPDRAFT.min||90};
+    if(MPDRAFT.add)L.push(it);else if(MPDRAFT.edit!=null&&MPDRAFT.edit>=0)L[MPDRAFT.edit]=it;else L.splice(0,L.length,it);
+    MANPLAN[today]=L;MPDRAFT=null;saveManPlan();renderPlan(R);return}
   if(t.id==="mpClear"){delete MANPLAN[today];MPDRAFT=null;saveManPlan();renderPlan(R)}});
 
 /* ---------- profile ---------- */
