@@ -352,7 +352,7 @@ async function tool(env, user, name, args) {
       const t0 = (st.startTimeInSeconds || 0) * 1000;
       return { stressValuesArray: Object.entries(st.timeOffsetStressLevelValues || {}).map(([o, v]) => [t0 + +o * 1000, +v]) };
     }
-    case "get_scheduled_workouts": return { scheduled_workouts: [], unavailable: "Planned workouts need Garmin's Training API, which Primed doesn't have yet." };
+    case "get_scheduled_workouts": return { scheduled_workouts: [], unavailable: "manual" };
     case "get_training_status": return {};           // the app computes its own load ratio
     case "get_activity_hr_in_timezones": return [];  // zones card hides without data
     case "get_user_profile": return { userData: {} }; // profile comes from the user's own settings

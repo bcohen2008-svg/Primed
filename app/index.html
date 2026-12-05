@@ -208,7 +208,7 @@ button{cursor:pointer}
   </div>
   <nav class="dials" id="dials" aria-label="Sleep, Recovery and Effort"><span class="dial sk" style="height:96px"></span><span class="dial sk" style="height:96px"></span><span class="dial sk" style="height:96px"></span></nav>
   <div class="two">
-    <div class="card plan" id="planCard"><h2 data-i="plan">Today's training</h2><div id="planBody" class="mute">Loading your Garmin calendar…</div><div id="planNext" class="next" hidden></div></div>
+    <div class="card plan" id="planCard"><h2 data-i="plan">Today's training</h2><div id="planBody" class="mute">Loading…</div><div id="planNext" class="next" hidden></div></div>
     <div>
       <div class="card" id="wellCard"></div>
       <a class="card mini" href="#sleep"><div><h2 style="margin:0">Tonight · bedtime</h2><span class="small mute" id="bedSub"></span></div><b id="bedTime">--:--</b></a>
@@ -561,7 +561,7 @@ const IMP=()=>P.units==="imperial";
 const paceSec=()=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(P.pace||"").trim());return m?(+m[1])*60+(+m[2]):null};
 const thrSpeed=()=>{const s=paceSec();return s?1000/s:null};
 const Q=[["fatigue","Freshness"],["soreness","Muscles"],["stress","Stress (5 = calm)"],["motivation","Motivation"]];
-let W={fatigue:0,soreness:0,stress:0,motivation:0}, WH={}, NAPS={}, GNAP={}, ILL="none", DATA=null, db=null, lastSaved="", R=null, TN=7, WAKE=null, HIST=[], DEMO=false;
+let W={fatigue:0,soreness:0,stress:0,motivation:0}, WH={}, NAPS={}, GNAP={}, MANPLAN={}, ILL="none", DATA=null, db=null, lastSaved="", R=null, TN=7, WAKE=null, HIST=[], DEMO=false;
 
 /* ---------- routing ---------- */
 const VIEWS=["today","sleep","recovery","strain","trends","profile","welcome","week","age","coach"];
@@ -1058,6 +1058,7 @@ function renderPlan(r){
   const todayW=Pl.filter(p=>p.date===today),later=Pl.filter(p=>p.date>today);
   const nextA=later.length?{label:lbl(later[0].date),a:analyze(later[0].w)}:null;
   const card=$("planCard");card.className="card plan";
+  if(DATA.planErr&&WEB)return renderManPlan(r);
   if(DATA.planErr)$("planBody").textContent=DATA.planErr;
   else if(!todayW.length)$("planBody").innerHTML=`<div class="verdict">Nothing planned</div><div class="mute">${esc(r.noInt?"If you train, keep it easy (Z1–Z2).":["Rest, or an easy session under 60 min.","Free day: a steady Z2 session fits.","Free day: you could fit a quality session."][r.band])}</div>`;
   else $("planBody").innerHTML=todayW.map(p=>{const a=analyze(p.w);
@@ -1067,6 +1068,29 @@ function renderPlan(r){
   const nx=$("planNext");
   if(later.length){nx.hidden=false;nx.innerHTML='<h2 style="margin:12px 0 4px">Coming up</h2>'+later.map(p=>{const a=analyze(p.w);return`<div><span>${esc(lbl(p.date))} · ${esc(p.name)}</span><span class="mute">${esc(CLS[a.cls])} · ${hm(a.secs)}</span></div>`}).join("")}else nx.hidden=true;
 }
+
+// Web version: Garmin doesn't share planned workouts with apps, so you tell Primed what's on today (type + length)
+// and get the same verdict as a synced workout. Average intensity per type (as a fraction of threshold) sets the load.
+const MP_TYPES=[["Rest",-1],["Recovery",0],["Endurance",1],["Tempo",2],["Threshold",3],["VO2 / intervals",4]],MP_IF=[.5,.65,.75,.8,.82],MP_MIN=[45,60,90,120,180,240];
+let MPDRAFT=null;
+function renderManPlan(r){const b=$("planBody"),card=$("planCard"),m=MANPLAN[today];
+  if(m&&!MPDRAFT){
+    if(m.cls<0){b.innerHTML=`<div class="wk"><b>Rest day</b></div><div class="verdict" style="color:var(--g)">Enjoy it</div><div class="instead">${esc(r.band===2&&!r.noInt?"You're recovered enough to train, but a planned rest day is part of the plan. Easy walking or mobility is fine.":"Good call: recovery is what makes the hard days work.")}</div><button type="button" class="mpEdit" style="width:auto;margin-top:10px;min-height:36px;padding:0 14px">Change</button>`;return}
+    const secs=m.min*60,IF=MP_IF[m.cls],tss=secs*IF*IF/36,a={cls:m.cls,secs,tss,known:true,strain:strainOf(2*tss+30)},v=verdict(r,a,null);card.classList.add(v.k);
+    b.innerHTML=`<div class="wk"><b>${esc(MP_TYPES.find(t=>t[1]===m.cls)[0])}</b><span class="small mute">${hm(secs)} · ~${Math.round(a.strain)} effort</span></div><div class="verdict" style="color:${v.k==="go"?"var(--g)":v.k==="mod"?"var(--y)":"var(--r)"}">${esc(v.t)}</div><div class="instead">${esc(v.x)}</div><button type="button" class="mpEdit" style="width:auto;margin-top:10px;min-height:36px;padding:0 14px">Change</button>`;return}
+  const d=MPDRAFT||(MPDRAFT={cls:m?m.cls:null,min:m&&m.min||90});
+  b.innerHTML=`<div class="small mute" style="margin-bottom:8px">What's planned today? Primed will tell you whether to do it as planned, shorten it or swap it.</div>
+    <div class="seg3" id="mpType">${MP_TYPES.map(([n,c])=>`<button type="button" data-c="${c}" aria-pressed="${d.cls===c}">${n}</button>`).join("")}</div>
+    ${d.cls!=null&&d.cls>=0?`<div class="small mute" style="margin:10px 0 6px">How long?</div><div class="seg3" id="mpMin">${MP_MIN.map(x=>`<button type="button" data-m="${x}" aria-pressed="${d.min===x}">${hm(x*60)}</button>`).join("")}</div>`:""}
+    <button type="button" class="primary" id="mpSave" style="margin-top:12px" ${d.cls==null?"disabled":""}>Check it</button>${m?'<button type="button" id="mpClear" style="width:100%;margin-top:8px;border:none;background:none;color:var(--mute)">Nothing planned</button>':""}`}
+async function saveManPlan(){if(DEMO)return;const keep=addD(today,-14);Object.keys(MANPLAN).forEach(k=>{if(k<keep)delete MANPLAN[k]});LS.set("manplan",MANPLAN);const d=udoc("manplan");if(d)try{await d.set({p:MANPLAN})}catch(e){logErr("save_manplan",e)}}
+document.addEventListener("click",e=>{const t=e.target;if(!t.closest||!t.closest("#planBody"))return;
+  const ty=t.closest("#mpType button"),mn=t.closest("#mpMin button");
+  if(t.closest(".mpEdit")){MPDRAFT={...MANPLAN[today]};renderPlan(R);return}
+  if(ty){MPDRAFT=MPDRAFT||{min:90};MPDRAFT.cls=+ty.dataset.c;renderPlan(R);return}
+  if(mn){MPDRAFT.min=+mn.dataset.m;renderPlan(R);return}
+  if(t.id==="mpSave"&&MPDRAFT&&MPDRAFT.cls!=null){MANPLAN[today]={cls:MPDRAFT.cls,min:MPDRAFT.min||90};MPDRAFT=null;saveManPlan();renderPlan(R);return}
+  if(t.id==="mpClear"){delete MANPLAN[today];MPDRAFT=null;saveManPlan();renderPlan(R)}});
 
 /* ---------- profile ---------- */
 const LS={get(k){try{return JSON.parse(localStorage.getItem("primed-"+k))}catch(e){return null}},set(k,v){try{localStorage.setItem("primed-"+k,JSON.stringify(v));return true}catch(e){return false}}};
@@ -1127,7 +1151,7 @@ function info(k){
    illness:["Illness early warning","Watches your overnight signals for the pattern that often shows up 1–3 days before you feel sick: resting HR up, breathing rate up, HRV down, blood oxygen down. One signal alone is usually noise; two or more together, or the same one two nights running, is worth acting on.",
      r.ill.level?`${["","Watch","Warning"][r.ill.level]}: ${r.ill.sig.map(x=>x.t).join(", ")}.`:"Clear: everything is inside your normal range.",
      "Warning → rest or very easy, sleep more, drink more, and skip intensity even if you feel fine. Watch → keep it easy-moderate. This is an early hint, not a diagnosis."],
-   plan:["Today's training","Your planned session from the Garmin calendar (synced from TrainingPeaks or Garmin Coach), checked against today's readiness. Primed reads the hardest part of the session and its expected effort, then says Good to go, a shorter version, a swap, or rest.","Intensity comes from power vs your FTP, pace vs your threshold pace, or heart rate vs your zones.","If there's no plan for today, Primed shows what fits instead. Set your FTP, max HR and threshold pace in Profile so the verdicts are accurate."],
+   plan:["Today's training",(WEB?"Pick what's planned today (type and length); Garmin doesn't share its training calendar with apps. It's":"Your planned session from the Garmin calendar (synced from TrainingPeaks or Garmin Coach),")+" checked against today's readiness. Primed reads the hardest part of the session and its expected effort, then says Good to go, a shorter version, a swap, or rest.","Intensity comes from power vs your FTP, pace vs your threshold pace, or heart rate vs your zones.","If there's no plan for today, Primed shows what fits instead. Set your FTP, max HR and threshold pace in Profile so the verdicts are accurate."],
    sleepcols:["Hours slept vs needed","Each bar is one night's sleep. The tick is how much you needed that night: your base for your age and level, plus more after high-effort days and to pay back sleep debt.","Bars at or above the tick mean you met your need.","Several short nights in a row build debt, which raises tomorrow's need."],
    acts:["Today's activities","Every workout recorded today and the effort it added. Rides with a power meter are scored from power, runs from pace (if your threshold pace is set), everything else from heart rate.","'from power', 'from pace' or 'from HR' shows which method was used.","Power is the most accurate: it measures the work itself and isn't fooled by heat, caffeine or HR drift."],
    effort7:["Effort · last 7 days","Your total effort each day, including about 17 for normal daily life. The shaded zone on today's bar is today's target.","Use it to spot runs of hard days in a row.","Two or three hard days back to back is fine if readiness stays green; if it drops, the next day should be easy."],
@@ -1422,7 +1446,7 @@ $("sugg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)c
 
 /* ---------- your data: export / delete ---------- */
 $("expBtn").addEventListener("click",async()=>{
-  const out={app:"Primed",version:APPV,dataSource:SRC(),exportedAt:new Date().toISOString(),profile:{...P},yourChanges:OVER,fromGarmin:G,wakeTime:WAKE,morningCheckToday:{...W,illness:ILL},morningCheckHistory:WH,naps:NAPS,sessionRatings:LOGS,history:HIST,today:R?{readiness:Math.round(R.score),recovery:Math.round(R.body),strain:+R.todayStrain.toFixed(1),sleepPct:Math.round(R.SP*100)}:null};
+  const out={app:"Primed",version:APPV,dataSource:SRC(),exportedAt:new Date().toISOString(),profile:{...P},yourChanges:OVER,fromGarmin:G,wakeTime:WAKE,morningCheckToday:{...W,illness:ILL},morningCheckHistory:WH,naps:NAPS,plannedByHand:MANPLAN,sessionRatings:LOGS,history:HIST,today:R?{readiness:Math.round(R.score),recovery:Math.round(R.body),strain:+R.todayStrain.toFixed(1),sleepPct:Math.round(R.SP*100)}:null};
   const dl=await claude.use("downloads");
   if(!dl){$("dMsg").textContent="Saving files isn't available in this view. Open Primed on claude.ai to export.";return}
   try{await dl.save({filename:`primed-data-${today}.json`,data:new Blob([JSON.stringify(out,null,2)],{type:"application/json"})});$("dMsg").textContent="Exported."}
@@ -1436,7 +1460,7 @@ $("delYes").addEventListener("click",async()=>{
   if(db&&UID){try{const q=await db.collection(`data/users/${UID}`).limit(1000).get();for(const d of q.docs){try{await db.doc(`data/users/${UID}/${d.id}`).delete();n++}catch(e){fail++}}}catch(e){fail++}
     if(IS_OWNER){for(const c of["days","wellness"]){try{const q=await db.collection(c).limit(1000).get();for(const d of q.docs){try{await db.doc(`${c}/${d.id}`).delete();n++}catch(e){fail++}}}catch(e){}}
       for(const k of["settings/profile","settings/wake"])try{await db.doc(k).delete()}catch(e){}}}
-  OVER={};LOGS={};HIST=[];WH={};NAPS={};WAKE=null;W={fatigue:0,soreness:0,stress:0,motivation:0};ILL="none";lastSaved="";paintQ();recomputeP();paintProfile();paintWellCard();rescore();renderAcc();
+  OVER={};LOGS={};HIST=[];WH={};NAPS={};MANPLAN={};WAKE=null;W={fatigue:0,soreness:0,stress:0,motivation:0};ILL="none";lastSaved="";paintQ();recomputeP();paintProfile();paintWellCard();rescore();renderAcc();
   $("delBox").hidden=true;$("delYes").disabled=false;$("dMsg").textContent=fail?`Deleted ${n} items; ${fail} couldn't be removed. Try again.`:"Deleted. Settings are back to your Garmin values. Opening Primed again will start fresh history from today.";
 });
 
@@ -1701,10 +1725,12 @@ async function boot(){
     try{const s=await udoc("logs").get();if(s.exists)LOGS=(s.data()||{}).logs||{}}catch(e){}
     try{const s=await udoc("wellhist").get();if(s.exists)WH=(s.data()||{}).h||{}}catch(e){}
     try{const s=await udoc("naps").get();if(s.exists)NAPS=(s.data()||{}).naps||{}}catch(e){}
+    try{const s=await udoc("manplan").get();if(s.exists)MANPLAN=(s.data()||{}).p||{}}catch(e){}
+    if(!Object.keys(MANPLAN).length)MANPLAN=LS.get("manplan")||{};
     if(!Object.keys(NAPS).length)NAPS=LS.get("naps")||{};
     if(!Object.keys(WH).length)WH=LS.get("wellhist")||{};
     if(!Object.keys(LOGS).length)LOGS=LS.get("logs")||{};
-  }else{LOGS=LS.get("logs")||{};WH=LS.get("wellhist")||{};NAPS=LS.get("naps")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
+  }else{LOGS=LS.get("logs")||{};WH=LS.get("wellhist")||{};NAPS=LS.get("naps")||{};MANPLAN=LS.get("manplan")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
   if(WEB){setTimeout(paintInstall,800);setTimeout(paintPush,900)}
   if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m&&m.device){DEV=String(m.device).replace(/^garmin\s*/i,"");paintSrc()}}).catch(()=>{});
   if(WEB&&WEB.signedIn()&&!OVER.dob&&!G.dob)setTimeout(()=>{if(!$("banner").textContent&&$("calibCard").hidden&&$("setup").hidden)banner("Add your birthday, weight, max HR and FTP in Profile so your scores are accurate. Garmin doesn't share them with apps.")},1500);
