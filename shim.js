@@ -1,4 +1,4 @@
-// Web shim: lets the same Primed app run on its own site. Inside Claude, window.claude already exists and this does nothing.
+// Web shim: lets the same Greenlit app run on its own site. Inside Claude, window.claude already exists and this does nothing.
 (function () {
   if (window.claude) return;
   const TK = "primed-session";
@@ -13,7 +13,7 @@
     if (opt.body) headers["content-type"] = "application/json";
     let r;
     try { r = await fetch(path, { ...opt, headers }); }
-    catch (e) { throw { code: "offline", message: "Can't reach Primed. Check your connection.", retryable: true }; }
+    catch (e) { throw { code: "offline", message: "Can't reach Greenlit. Check your connection.", retryable: true }; }
     if (r.status === 401) { localStorage.removeItem(TK); throw { code: "signed_out", message: "Please connect Garmin again." }; }
     if (!r.ok) { let m = ""; try { m = (await r.json()).error.message; } catch (_) {} throw { code: "http_" + r.status, message: m || "Server error " + r.status, retryable: r.status >= 500 }; }
     return r.json();
@@ -64,9 +64,9 @@
     return sub ? "on" : "off";
   }
   async function pushOn() {
-    if (!pushOK()) throw { code: "unsupported", message: isIOS() && !standalone() ? "Add Primed to your Home Screen first, then turn this on from the app." : "This browser can't show notifications." };
+    if (!pushOK()) throw { code: "unsupported", message: isIOS() && !standalone() ? "Add Greenlit to your Home Screen first, then turn this on from the app." : "This browser can't show notifications." };
     const perm = await Notification.requestPermission();
-    if (perm !== "granted") throw { code: "blocked", message: "Notifications are blocked. Allow them for Primed in your phone's Settings." };
+    if (perm !== "granted") throw { code: "blocked", message: "Notifications are blocked. Allow them for Greenlit in your phone's Settings." };
     const reg = await navigator.serviceWorker.register("/sw.js"); await navigator.serviceWorker.ready;
     const { key } = await api("/api/push/key");
     let sub = await reg.pushManager.getSubscription();

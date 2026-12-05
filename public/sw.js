@@ -1,7 +1,7 @@
-// Primed service worker: opens instantly and works offline with the last version.
+// Greenlit service worker: opens instantly and works offline with the last version.
 // The app page is network-first (so updates arrive immediately); icons are cache-first.
 // API, sign-in and Garmin routes are never cached.
-const CACHE = "primed-v4";
+const CACHE = "greenlit-v5";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png", "/logo.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
@@ -20,7 +20,7 @@ self.addEventListener("fetch", (e) => {
 // Morning notification: "Your score is ready". Tapping it opens (or focuses) the app on Today.
 self.addEventListener("push", (e) => {
   let m = {}; try { m = e.data ? e.data.json() : {}; } catch (_) {}
-  e.waitUntil(self.registration.showNotification(m.title || "Primed", { body: m.body || "Your score is ready.", icon: "/icon-192.png", badge: "/icon-192.png", tag: "primed-morning", data: { url: m.url || "/#today" } }));
+  e.waitUntil(self.registration.showNotification(m.title || "Greenlit", { body: m.body || "Your score is ready.", icon: "/icon-192.png", badge: "/icon-192.png", tag: "primed-morning", data: { url: m.url || "/#today" } }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

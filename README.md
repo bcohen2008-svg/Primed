@@ -1,4 +1,4 @@
-# Primed
+# Greenlit
 
 Training-readiness app for runners and cyclists, built on Garmin data.
 
@@ -19,4 +19,4 @@ Variables (Settings → Variables and Secrets of the `primed-api` Worker):
 - OAuth redirect URL: `https://primed-api.<subdomain>.workers.dev/auth/garmin/callback`
 - Push endpoint for every summary type: `https://primed-api.<subdomain>.workers.dev/garmin/push/<PUSH_KEY>`
 
-Primed is a training tool, not a medical device.
+Greenlit is a training tool, not a medical device.

@@ -1,18 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<link rel="icon" href="/icon-192.png?v=3">
+<link rel="icon" href="/icon-192.png?v=4">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0a0f1c">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Primed">
+<meta name="apple-mobile-web-app-title" content="Greenlit">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Primed</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ff7a45'/%3E%3Cstop offset='1' stop-color='%23ffb84d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%230a0f1c'/%3E%3Ctext x='32' y='46' font-family='Arial,Helvetica,sans-serif' font-weight='900' font-size='40' text-anchor='middle' fill='url(%23g)'%3EP%3C/text%3E%3C/svg%3E">
+<title>Greenlit</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232ee696'/%3E%3Cstop offset='1' stop-color='%2316c47f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%230a0f1c'/%3E%3Ctext x='32' y='46' font-family='Arial,Helvetica,sans-serif' font-weight='900' font-size='40' text-anchor='middle' fill='url(%23g)'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -63,7 +63,7 @@ button{cursor:pointer}
 </style>
 <header class="top">
   <div class="wrap">
-    <a class="logo" href="#today"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="24" fill="none" stroke="#16c47f" stroke-width="7" stroke-dasharray="108 200" transform="rotate(-90 32 32)" stroke-linecap="round"/><circle cx="32" cy="32" r="13" fill="none" stroke="#2ad1b6" stroke-width="7" stroke-dasharray="55 200" transform="rotate(30 32 32)" stroke-linecap="round"/><circle cx="32" cy="32" r="4.5" fill="#ff7a45"/></svg>PRIMED</a>
+    <a class="logo" href="#today"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="24" fill="none" stroke="#16c47f" stroke-width="7" stroke-dasharray="108 200" transform="rotate(-90 32 32)" stroke-linecap="round"/><circle cx="32" cy="32" r="13" fill="none" stroke="#2ad1b6" stroke-width="7" stroke-dasharray="55 200" transform="rotate(30 32 32)" stroke-linecap="round"/><circle cx="32" cy="32" r="4.5" fill="#ff7a45"/></svg>GREENLIT</a>
     <nav class="desk" id="deskNav"><a href="#today">Today</a><a href="#sleep">Sleep</a><a href="#recovery">Recovery</a><a href="#strain">Effort</a><a href="#trends">Trends</a><a href="#coach">Coach</a><a href="#age">Age</a><a href="#week">Weekly</a><a href="#welcome">About</a></nav>
     <span class="date" id="dateL">Loading…</span>
     <button class="icon" id="refresh" type="button" aria-label="Refresh data"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
@@ -97,11 +97,11 @@ button{cursor:pointer}
   <div class="lhero">
     <div>
       <h1>Your Garmin, turned into one clear call every morning.</h1>
-      <p>Primed reads your sleep, HRV, resting heart rate and training, then tells you whether to go hard, ride steady or rest, and checks today's planned workout against it.</p>
+      <p>Greenlit reads your sleep, HRV, resting heart rate and training, then tells you whether to go hard, ride steady or rest, and checks today's planned workout against it.</p>
       <div class="cta"><a class="go" href="#today" id="ctaOpen">Open my dashboard</a><button class="ghost" type="button" id="ctaDemo">Try the demo</button></div>
       <p class="small mute" style="margin-top:14px">For cyclists and runners · Uses your Garmin data, with your permission</p>
-      <p class="small mute" style="margin-top:6px">By connecting Garmin you agree to the <a href="https://primed-api.bcohen2008.workers.dev/terms.html" target="_blank" rel="noopener" style="color:inherit">Terms of Service</a> and <a href="https://primed-api.bcohen2008.workers.dev/privacy.html" target="_blank" rel="noopener" style="color:inherit">Privacy Policy</a>, and consent to Primed processing your health and training data to give you your scores.</p>
-      <p class="small" id="histTip" hidden style="margin-top:8px;color:var(--sl)">Tip: when Garmin asks what to share, switch on <b>Historical Data</b>. Primed then loads your past weeks and gives you a personal score from day one.</p>
+      <p class="small mute" style="margin-top:6px">By connecting Garmin you agree to the <a href="https://primed-api.bcohen2008.workers.dev/terms.html" target="_blank" rel="noopener" style="color:inherit">Terms of Service</a> and <a href="https://primed-api.bcohen2008.workers.dev/privacy.html" target="_blank" rel="noopener" style="color:inherit">Privacy Policy</a>, and consent to Greenlit processing your health and training data to give you your scores.</p>
+      <p class="small" id="histTip" hidden style="margin-top:8px;color:var(--sl)">Tip: when Garmin asks what to share, switch on <b>Historical Data</b>. Greenlit then loads your past weeks and gives you a personal score from day one.</p>
     </div>
     <div class="phone" aria-hidden="true"><div class="dials" id="phoneDials"></div><div class="callm"><span class="small mute">Today's call</span><div><span class="num" style="font-size:44px;color:var(--g)">84</span> <span style="font:700 22px 'Barlow Condensed'">Go hard</span></div><div class="small mute">Threshold 3×12 → Good to go</div></div></div>
   </div>
@@ -117,10 +117,10 @@ button{cursor:pointer}
     <div><span><b>Do the 10-second morning check.</b> <span class="mute">Freshness, muscles, stress and motivation.</span></span></div>
     <div><span><b>Follow the call.</b> <span class="mute">Green: go hard. Yellow: steady. Red: easy or rest. Tonight's bedtime is ready too.</span></span></div>
   </div></div>
-  <p class="small mute" style="margin:16px 0 30px">Primed is a training tool, not a medical device, and doesn't diagnose or treat any condition. If you feel unwell, see a doctor. Not affiliated with Garmin or WHOOP.</p>
+  <p class="small mute" style="margin:16px 0 30px">Greenlit is a training tool, not a medical device, and doesn't diagnose or treat any condition. If you feel unwell, see a doctor. Not affiliated with Garmin or WHOOP.</p>
 </section>
 
-<!-- ================= PRIMED AGE ================= -->
+<!-- ================= GREENLIT AGE ================= -->
 <style>
 .agehero{text-align:center;padding:10px 0 4px}
 .agehero .big{font:700 clamp(72px,20vw,110px)/.9 "Barlow Condensed",sans-serif}
@@ -136,11 +136,11 @@ button{cursor:pointer}
 .refs{font-size:12px;color:var(--mute);padding-left:18px}.refs li{margin-bottom:4px}
 </style>
 <section data-view="age" hidden>
-  <h1>Primed Age</h1>
+  <h1>Greenlit Age</h1>
   <div class="card" data-i="page"><div class="agehero"><div class="small mute">Your physiological age</div><div class="big num" id="ageBig">--</div><div class="vs" id="ageVs"></div><div class="pace" id="agePace" data-i="pace"></div></div></div>
   <div class="card"><h2>What moves it</h2><div class="small mute" style="margin:-4px 0 12px">Green bars take years off, red bars add years, compared with a typical person your age. Tap a row for the science.</div><div class="instead small" id="ageAdj" style="margin:-2px 0 14px" data-i="ageadj"></div><div class="contrib" id="contrib"></div></div>
   <div class="card"><h2>How it's calculated</h2>
-    <p class="small" style="margin-top:0">Each habit or marker is turned into a mortality hazard ratio from large meta-analyses, compared with a typical person your age and sex. It is then age-adjusted: it only acts on the share of deaths caused by disease and ageing at your age (CDC causes of death by age), and its strength is tuned by age (fitness constant, activity stronger with age, other markers weaker with age). Hazard ratios become years with the Gompertz law (adult mortality risk doubles about every 8 years, so a 9% higher risk ≈ +1 year). The years add up to your Primed Age. The Aging trend asks: if your last 14 days continued, how fast would your Primed Age move per calendar year?</p>
+    <p class="small" style="margin-top:0">Each habit or marker is turned into a mortality hazard ratio from large meta-analyses, compared with a typical person your age and sex. It is then age-adjusted: it only acts on the share of deaths caused by disease and ageing at your age (CDC causes of death by age), and its strength is tuned by age (fitness constant, activity stronger with age, other markers weaker with age). Hazard ratios become years with the Gompertz law (adult mortality risk doubles about every 8 years, so a 9% higher risk ≈ +1 year). The years add up to your Greenlit Age. The Aging trend asks: if your last 14 days continued, how fast would your Greenlit Age move per calendar year?</p>
     <p class="small mute">It uses your last 4 weeks of data, so it's less stable at first. Lean body mass is included when you add your body fat % in Profile. Each contributor is capped at ±4 years and the total at 8 years younger / 12 older. A health estimate for motivation, not a medical test.</p>
     <ol class="refs">
       <li>Cardiorespiratory fitness: Kodama et al., JAMA 2009 (−13% mortality per +1 MET); Lang et al., Br J Sports Med 2024 overview of 199 cohorts (−11% to −17% per MET). Reference values: FRIEND registry medians.</li>
@@ -202,9 +202,9 @@ button{cursor:pointer}
 .mini b{font:700 34px/1 "Barlow Condensed",sans-serif}
 </style>
 <section data-view="today">
-  <div class="card" id="installCard" hidden style="border-color:var(--st)"><div style="display:flex;gap:12px;align-items:flex-start"><img src="/icon-192.png" alt="" width="44" height="44" style="border-radius:11px;flex:none"><div style="flex:1;min-width:0"><b>Put Primed on your Home Screen</b><div class="small mute" id="installHow" style="margin-top:2px"></div></div><button type="button" id="installX" aria-label="Dismiss" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div><button type="button" class="primary" id="installBtn" hidden style="margin-top:10px">Install Primed</button></div>
-  <div class="card" id="histCard" hidden style="border-color:var(--sl)"><div style="display:flex;gap:12px;align-items:flex-start"><div style="font-size:28px;line-height:1">📈</div><div style="flex:1;min-width:0"><b>Load your past weeks from Garmin</b><div class="small mute" style="margin-top:2px">Primed can pull up to 60 days of your sleep, HRV and training, so your scores are personal now instead of after 4 weeks. Garmin only allows it if you switch it on:</div>
-    <ol class="small" style="margin:8px 0 0 18px;padding:0;line-height:1.6"><li>Open the <b>Garmin Connect</b> app</li><li>Tap <b>More</b> (☰) → <b>Settings</b> → <b>Connected Apps</b></li><li>Tap <b>Primed</b> and switch on <b>Historical Data</b></li></ol></div><button type="button" id="histX" aria-label="Dismiss" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div>
+  <div class="card" id="installCard" hidden style="border-color:var(--st)"><div style="display:flex;gap:12px;align-items:flex-start"><img src="/icon-192.png" alt="" width="44" height="44" style="border-radius:11px;flex:none"><div style="flex:1;min-width:0"><b>Put Greenlit on your Home Screen</b><div class="small mute" id="installHow" style="margin-top:2px"></div></div><button type="button" id="installX" aria-label="Dismiss" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div><button type="button" class="primary" id="installBtn" hidden style="margin-top:10px">Install Greenlit</button></div>
+  <div class="card" id="histCard" hidden style="border-color:var(--sl)"><div style="display:flex;gap:12px;align-items:flex-start"><div style="font-size:28px;line-height:1">📈</div><div style="flex:1;min-width:0"><b>Load your past weeks from Garmin</b><div class="small mute" style="margin-top:2px">Greenlit can pull up to 60 days of your sleep, HRV and training, so your scores are personal now instead of after 4 weeks. Garmin only allows it if you switch it on:</div>
+    <ol class="small" style="margin:8px 0 0 18px;padding:0;line-height:1.6"><li>Open the <b>Garmin Connect</b> app</li><li>Tap <b>More</b> (☰) → <b>Settings</b> → <b>Connected Apps</b></li><li>Tap <b>Greenlit</b> and switch on <b>Historical Data</b></li></ol></div><button type="button" id="histX" aria-label="Dismiss" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div>
     <button type="button" class="primary" id="histBtn" style="margin-top:10px">I switched it on</button><div class="small" id="histMsg" style="margin-top:6px"></div></div>
   <div class="card" id="pushCard" hidden style="border-color:var(--sl)"><div style="display:flex;gap:12px;align-items:flex-start"><div style="font-size:28px;line-height:1">🔔</div><div style="flex:1;min-width:0"><b>Get a ping when your score is ready</b><div class="small mute" style="margin-top:2px">One notification each morning, right after your watch syncs last night's sleep.</div></div><button type="button" id="pushX" aria-label="Dismiss" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div><button type="button" class="primary" id="pushBtn" style="margin-top:10px">Turn on</button><div class="small" id="pushMsg" style="margin-top:6px"></div></div>
   <div class="card" id="calibCard" hidden></div>
@@ -228,7 +228,7 @@ button{cursor:pointer}
   </div>
   <div class="card" id="rateCard" hidden><h2 data-i="accuracy">How did it go?</h2><div id="rateBody"></div></div>
   <div class="card" id="goalsCard"><h2 data-i="goals">This week's goals</h2><div class="brk" id="goals"></div></div>
-  <a class="card mini" href="#age" id="ageCard"><div><h2 style="margin:0">Primed Age</h2><span class="small mute" id="ageSub">Calculating…</span></div><b id="ageNum">--</b></a>
+  <a class="card mini" href="#age" id="ageCard"><div><h2 style="margin:0">Greenlit Age</h2><span class="small mute" id="ageSub">Calculating…</span></div><b id="ageNum">--</b></a>
   <div class="card"><h2 data-i="flags">Trend flags</h2><ul id="flags" style="margin:0;padding-left:20px"></ul></div>
 </section>
 
@@ -340,7 +340,7 @@ button{cursor:pointer}
     <div class="tabs" id="tabs"><button type="button" data-n="7" aria-pressed="true">Week</button><button type="button" data-n="28" aria-pressed="false">Month</button></div>
     <div class="small mute" style="margin-bottom:8px">Tap any bar to see that day's number.</div><div id="trendCharts"></div>
   </div>
-  <div class="card"><h2 data-i="accuracy">Is Primed right for you?</h2><div id="acc"></div></div>
+  <div class="card"><h2 data-i="accuracy">Is Greenlit right for you?</h2><div id="acc"></div></div>
   <div class="card"><h2>This week vs last week</h2><div class="grid" id="cmp"></div><a href="#week" class="primary" style="display:grid;place-items:center;min-height:46px;border-radius:12px;text-decoration:none;margin-top:12px;font-weight:700">Open weekly report</a></div>
 </section>
 
@@ -357,7 +357,7 @@ button{cursor:pointer}
 .tbox h1{margin:0 0 6px}.tbox p{margin:0 0 18px;line-height:1.5}
 </style>
 <div id="setup" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="setupT"><div style="max-height:92vh;overflow:auto">
-  <h2 id="setupT" style="margin-top:0">Tell Primed about you</h2>
+  <h2 id="setupT" style="margin-top:0">Tell Greenlit about you</h2>
   <p class="small mute" style="margin-top:-4px">Garmin doesn't share these with apps. They set your sleep need, effort and calories. 30 seconds, and you can change them in Profile.</p>
   <div class="seg3" id="suSport" style="margin-bottom:10px"><button type="button" data-s="ride">Cycling</button><button type="button" data-s="run">Running</button><button type="button" data-s="both" aria-pressed="true">Both</button></div>
   <div class="form">
@@ -368,7 +368,9 @@ button{cursor:pointer}
     <label>Athlete level<select id="suLvl"><option value="rec">Recreational</option><option value="comp" selected>Competitive</option><option value="pro">Pro / elite</option></select></label>
     <label>FTP in watts (optional)<input id="suFtp" type="number" inputmode="numeric" placeholder="if you know it"></label>
     <label>Max heart rate (optional)<input id="suHr" type="number" inputmode="numeric" placeholder="if you know it"></label>
+    <label>Email (optional)<input id="suEmail" type="email" inputmode="email" autocomplete="email" placeholder="for account messages"></label>
   </div>
+  <label class="small" style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="suUpd" style="width:auto;min-height:0;margin-top:3px"> Email me Greenlit updates and new features (no spam, unsubscribe any time)</label>
   <button type="button" class="primary" id="suSave" style="margin-top:14px">Save</button>
   <button type="button" id="suLater" style="width:100%;margin-top:8px;border:none;background:none;color:var(--mute)">Later</button>
   <div class="small" id="suMsg" style="margin-top:6px;color:var(--bad,#ff6b6b)"></div>
@@ -446,7 +448,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <label>Sleep planner goal<select id="fSleepMode"><option value="0.85">Realistic (30-day average + up to 1 h)</option><option value="1">Full need</option><option value="0.7">Minimum (bottom of your age range)</option></select></label>
     </div></div>
   <div class="card" id="cycleCard" hidden><h2>Menstrual cycle</h2>
-    <div class="small mute" style="margin:-4px 0 10px">Resting HR rises and HRV dips in the luteal phase. With cycle tracking on, Primed compares you with your normal for that phase instead of flagging it as poor recovery.</div>
+    <div class="small mute" style="margin:-4px 0 10px">Resting HR rises and HRV dips in the luteal phase. With cycle tracking on, Greenlit compares you with your normal for that phase instead of flagging it as poor recovery.</div>
     <div class="form">
       <label>Cycle tracking<select id="cOn"><option value="off">Off</option><option value="on">On</option></select></label>
       <label>Birth control<select id="cBc"><option value="none">None / non-hormonal</option><option value="hormonal">Hormonal (pill, implant, ring, hormonal IUD)</option></select></label>
@@ -462,23 +464,27 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
     <div class="small mute" id="pMsg" style="margin-top:8px"></div>
   </div>
   <div class="card"><h2>Your data</h2>
-    <div class="small mute" style="margin:-4px 0 12px">Primed reads Garmin through your own Claude connection. Your settings, morning checks, session ratings and history are stored in your Claude account (or this browser). Nothing is sold or shared.</div>
+    <div class="small mute" style="margin:-4px 0 12px">Greenlit reads Garmin through your own Claude connection. Your settings, morning checks, session ratings and history are stored in your Claude account (or this browser). Nothing is sold or shared.</div>
     <div class="btnrow"><button type="button" id="expBtn">Export my data</button><button type="button" id="delBtn">Delete my data</button></div>
-    <p class="small mute" style="margin-top:10px"><a href="https://primed-api.bcohen2008.workers.dev/privacy.html" target="_blank" rel="noopener" style="color:inherit">Privacy Policy</a> · <a href="https://primed-api.bcohen2008.workers.dev/terms.html" target="_blank" rel="noopener" style="color:inherit">Terms of Service</a> · Garmin is a trademark of Garmin Ltd. or its subsidiaries. Primed is not affiliated with or endorsed by Garmin.</p>
-    <div id="delBox" hidden style="margin-top:12px"><div class="small" style="margin-bottom:8px">This deletes your Primed settings, morning checks, session ratings and history. Your Garmin data isn't touched.</div>
+    <p class="small mute" style="margin-top:10px"><a href="https://primed-api.bcohen2008.workers.dev/privacy.html" target="_blank" rel="noopener" style="color:inherit">Privacy Policy</a> · <a href="https://primed-api.bcohen2008.workers.dev/terms.html" target="_blank" rel="noopener" style="color:inherit">Terms of Service</a> · Garmin is a trademark of Garmin Ltd. or its subsidiaries. Greenlit is not affiliated with or endorsed by Garmin.</p>
+    <div id="delBox" hidden style="margin-top:12px"><div class="small" style="margin-bottom:8px">This deletes your Greenlit settings, morning checks, session ratings and history. Your Garmin data isn't touched.</div>
       <div class="btnrow"><button type="button" class="danger" id="delYes">Yes, delete everything</button><button type="button" id="delNo">Cancel</button></div></div>
     <div class="small mute" id="dMsg" style="margin-top:8px"></div>
   </div>
-  <div class="card" id="fbCard" hidden><h2>Send feedback</h2><div class="small mute" style="margin-bottom:8px">Something wrong, confusing, or a score that doesn't match how you feel? Tell us. It goes straight to the person who builds Primed.</div>
-    <textarea id="fbText" rows="4" maxlength="1500" placeholder="What happened, or what would make Primed better?" style="width:100%;box-sizing:border-box;background:var(--card2,#111a2e);color:inherit;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;resize:vertical"></textarea>
+  <div class="card" id="emailCard" hidden><h2>Email</h2><div class="small mute" style="margin-bottom:8px">Optional. Used for important account messages, and for updates only if you tick the box.</div>
+    <input id="emEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" style="width:100%;box-sizing:border-box">
+    <label class="small" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="emUpd" style="width:auto;min-height:0;margin-top:3px"> Email me Greenlit updates and new features</label>
+    <button type="button" id="emSave" style="width:100%;margin-top:8px">Save email</button><div class="small" id="emMsg" style="margin-top:6px"></div></div>
+  <div class="card" id="fbCard" hidden><h2>Send feedback</h2><div class="small mute" style="margin-bottom:8px">Something wrong, confusing, or a score that doesn't match how you feel? Tell us. It goes straight to the person who builds Greenlit.</div>
+    <textarea id="fbText" rows="4" maxlength="1500" placeholder="What happened, or what would make Greenlit better?" style="width:100%;box-sizing:border-box;background:var(--card2,#111a2e);color:inherit;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;resize:vertical"></textarea>
     <button type="button" class="primary" id="fbSend" style="width:100%;margin-top:8px">Send</button><div class="small" id="fbMsg" style="margin-top:6px"></div></div>
   <div class="card" id="pushSet" hidden><h2>Morning notification</h2><div class="small mute" id="pushSetTxt" style="margin-bottom:10px"></div><button type="button" id="pushSetBtn" style="width:100%"></button></div>
   <div class="card"><button type="button" id="tourAgain" style="width:100%">Replay the intro</button><button type="button" id="signOut" style="width:100%;margin-top:8px" hidden>Sign out</button></div>
-  <div class="card small"><h2>Health and safety</h2><span class="mute">Primed is a training tool, not a medical device. It doesn't diagnose, treat or prevent any condition, and its scores are estimates from wearable data, which can be wrong. If you have chest pain, fainting, unusual shortness of breath, a fever or anything that worries you, stop training and see a doctor. Talk to a doctor before starting hard training if you have a heart condition or other health problem.</span></div>
+  <div class="card small"><h2>Health and safety</h2><span class="mute">Greenlit is a training tool, not a medical device. It doesn't diagnose, treat or prevent any condition, and its scores are estimates from wearable data, which can be wrong. If you have chest pain, fainting, unusual shortness of breath, a fever or anything that worries you, stop training and see a doctor. Talk to a doctor before starting hard training if you have a heart condition or other health problem.</span></div>
   <div class="card"><details><summary>How the engine works</summary>
     <ul class="small">
       <li><b>No HRV on your watch?</b> Recovery then uses resting HR (50%, today and 7-day), sleep score (30%), breathing (10%) and bedtime regularity (10%).</li>
-      <li><b>Early scores</b>: a score from the first night. Until Primed knows your normal, HRV, resting HR and breathing count less (25% on night 1, 40% at night 8, 100% at 28 nights) and sleep counts at least 60%. Illness warnings and trend flags start after 7 nights.</li>
+      <li><b>Early scores</b>: a score from the first night. Until Greenlit knows your normal, HRV, resting HR and breathing count less (25% on night 1, 40% at night 8, 100% at 28 nights) and sleep counts at least 60%. Illness warnings and trend flags start after 7 nights.</li>
       <li><b>Illness early warning</b>: resting HR ≥ +3 bpm (and 1.5 SD), breathing ≥ +1/min (and 1.5 SD), HRV ≤ −1.5 SD, blood oxygen ≥ 2% below normal. Two or more signals with one the night before (or three at once) = Warning, a hard stop. Two signals, or one on two nights running = Watch.</li>
       <li><b>Readiness</b> = 65% Body + 20% Wellness + 15% Load. In the first week Wellness counts 40% (Body 45%), easing to 20% by week 4. After 7 check-ins, half of Wellness compares today with your usual answers. Without a morning check: 80% Body + 20% Load. Any morning-check item at 2 or lower drops one level.</li>
       <li><b>Recovery (Body, 1–99)</b>: Z = 0.55·HRV + 0.20·resting HR (lower is better) + 0.15·sleep score (amount and quality) + 0.05·breathing rate (lower is better) + 0.05·bedtime regularity. HRV = half last night's ln-HRV z-score, half the 7-day average's, against the previous 28 nights. Recovery = 1 + 98/(1+e^−(1.46Z+0.33)). Your normal ≈ 58.</li>
@@ -491,7 +497,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <li><b>Calories</b>: Mifflin resting rate × 1.35 plus training (ride kJ ≈ kcal, others from Garmin).</li>
       <li><b>Hard stops</b>: illness; not recovered; HRV ≤ −1 SD together with resting HR +2 bpm or more.</li>
     </ul></details></div>
-  <p class="small mute"><a href="#welcome" style="color:var(--st)">About Primed</a> · <button type="button" id="demoBtn2" style="min-height:32px;font-size:13px">Try demo mode</button></p>
+  <p class="small mute"><a href="#welcome" style="color:var(--st)">About Greenlit</a> · <button type="button" id="demoBtn2" style="min-height:32px;font-size:13px">Try demo mode</button></p>
   <p class="small mute" id="fresh"></p>
 </section>
 </main>
@@ -549,8 +555,8 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 </nav>
 
 <script>
-window.PRIMED_BUILD="257e95326f";
-// Web shim: lets the same Primed app run on its own site. Inside Claude, window.claude already exists and this does nothing.
+window.PRIMED_BUILD="c2ddec9039";
+// Web shim: lets the same Greenlit app run on its own site. Inside Claude, window.claude already exists and this does nothing.
 (function () {
   if (window.claude) return;
   const TK = "primed-session";
@@ -565,7 +571,7 @@ window.PRIMED_BUILD="257e95326f";
     if (opt.body) headers["content-type"] = "application/json";
     let r;
     try { r = await fetch(path, { ...opt, headers }); }
-    catch (e) { throw { code: "offline", message: "Can't reach Primed. Check your connection.", retryable: true }; }
+    catch (e) { throw { code: "offline", message: "Can't reach Greenlit. Check your connection.", retryable: true }; }
     if (r.status === 401) { localStorage.removeItem(TK); throw { code: "signed_out", message: "Please connect Garmin again." }; }
     if (!r.ok) { let m = ""; try { m = (await r.json()).error.message; } catch (_) {} throw { code: "http_" + r.status, message: m || "Server error " + r.status, retryable: r.status >= 500 }; }
     return r.json();
@@ -616,9 +622,9 @@ window.PRIMED_BUILD="257e95326f";
     return sub ? "on" : "off";
   }
   async function pushOn() {
-    if (!pushOK()) throw { code: "unsupported", message: isIOS() && !standalone() ? "Add Primed to your Home Screen first, then turn this on from the app." : "This browser can't show notifications." };
+    if (!pushOK()) throw { code: "unsupported", message: isIOS() && !standalone() ? "Add Greenlit to your Home Screen first, then turn this on from the app." : "This browser can't show notifications." };
     const perm = await Notification.requestPermission();
-    if (perm !== "granted") throw { code: "blocked", message: "Notifications are blocked. Allow them for Primed in your phone's Settings." };
+    if (perm !== "granted") throw { code: "blocked", message: "Notifications are blocked. Allow them for Greenlit in your phone's Settings." };
     const reg = await navigator.serviceWorker.register("/sw.js"); await navigator.serviceWorker.ready;
     const { key } = await api("/api/push/key");
     let sub = await reg.pushManager.getSubscription();
@@ -724,7 +730,7 @@ $("closeSheet").addEventListener("click",closeSheet);$("sheet").addEventListener
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 function paintWellCard(){const done=Object.values(W).every(v=>v>0);
   $("wellCard").innerHTML=done?`<div class="mini"><div><h2 style="margin:0">Morning check</h2><span class="small mute">Done · tap to edit</span></div><b class="up">${Math.round((Object.values(W).reduce((a,b)=>a+b,0)-4)/16*100)}</b></div>`
-    :`<h2>Morning check</h2><div class="small mute" style="margin-bottom:10px">How do you feel? 10 seconds, ${Math.round((R&&R.ww||0.2)*100)}% of today's score.${R&&R.ww>0.25?" Primed is still learning your body, so how you feel counts extra for now.":""}</div><button class="primary" type="button">Start check</button>`;}
+    :`<h2>Morning check</h2><div class="small mute" style="margin-bottom:10px">How do you feel? 10 seconds, ${Math.round((R&&R.ww||0.2)*100)}% of today's score.${R&&R.ww>0.25?" Greenlit is still learning your body, so how you feel counts extra for now.":""}</div><button class="primary" type="button">Start check</button>`;}
 $("wellCard").addEventListener("click",()=>{const e=$("wPct");if(e)e.textContent=`1 = bad, 5 = great. Counts for ${Math.round((R&&R.ww||0.2)*100)}% of today's score.`;openSheet()});
 
 /* ---------- engine ---------- */
@@ -746,9 +752,9 @@ function cyclePhase(dateStr){
   else if(day<=ov+9){name="Mid-luteal";rhr=2.2;hrv=-.2}else{name="Late luteal";rhr=1.2;hrv=-.15}
   return{day,len:L,name,rhr,hrv};
 }
-const WEB=window.PRIMED_WEB||null;   // set by the web shim when Primed runs on its own site (not inside Claude)
+const WEB=window.PRIMED_WEB||null;   // set by the web shim when Greenlit runs on its own site (not inside Claude)
 const MINN=8;   // nights for a personal baseline; before that the score is an "early score"
-// Early scores (like Oura/WHOOP): score from night 1. Until Primed knows your normal, the baseline is your own
+// Early scores (like Oura/WHOOP): score from night 1. Until Greenlit knows your normal, the baseline is your own
 // nights so far blended with typical night-to-night spread (7 "pseudo-nights"), and HRV/HR/breathing move the
 // score less, so early scores lean on sleep (amount, timing), which needs no baseline.
 // Illness early warning: several overnight signals moving the wrong way together, for 1–2 nights.
@@ -900,7 +906,7 @@ function engine(d){
   const prior=acts.filter(a=>a.end<=wake&&a.L>0).sort((a,b)=>b.end-a.end)[0];
   const el=prior?(wake-prior.end)/3.6e6:48, recPct=rem===0?100:100*el/(el+rem);
   const ratio=d.status&&d.status.load_ratio!=null?+d.status.load_ratio:null, loadS=Math.min(recPct,acwrScore(ratio));
-  // Morning check. Early on, Primed knows your body signals least, so how you feel counts more:
+  // Morning check. Early on, Greenlit knows your body signals least, so how you feel counts more:
   // 40% of the score until a 7-night baseline, easing to the usual 20% at 28 nights (body takes the rest).
   // Your range: after 7 check-ins, half of the wellness number is how today compares with YOUR usual answers
   // (someone who always taps 3 and taps 2 today is having a worse day than the raw number says).
@@ -930,7 +936,7 @@ function engine(d){
   const rhr7=mean(nights.slice(-7).map(n=>n.resting_heart_rate_bpm)), slope=ln[N]-ln[Math.max(0,N-6)];
   if(trend&&slope<0&&rhr7<B.rM-1&&ratio>1.2)flags.push(["dn","HRV and resting HR both falling in a heavy block. Possible overreaching: check legs and power."]);
   if(trend&&cv7!=null&&B.z7>0.5&&cv7<=cvU*1.2&&rhr7<=B.rM)flags.push(["up","HRV trend up, resting HR down, steady variability: you're adapting. OK to progress."]);
-  if(!flags.length)flags.push(["",B.early?"Trend flags start once Primed knows your normal (about a week).":"No trend flags. Everything is inside your normal range."]);
+  if(!flags.length)flags.push(["",B.early?"Trend flags start once Greenlit knows your normal (about a week).":"No trend flags. Everything is inside your normal range."]);
   const tot=last.sleep_seconds||last.sleep_hours*3600, aw=last.awake_seconds||0;
   const eff=tot/(tot+aw)*100, restor=((last.deep_sleep_seconds||0)+(last.rem_sleep_seconds||0))/tot*100;
   const l4=nights.slice(-4), consist=clamp(100-(sd(l4.map(n=>onsetMin(n.sleep_start)))+sd(l4.map(n=>minsOf(n.sleep_end))))/2*100/90,0,100);
@@ -1020,7 +1026,7 @@ function render(r){
   $("syncNote").hidden=r.synced;
   // today
   $("dials").innerHTML=dial(r.SP,"var(--sl)","Sleep",`${H(r.tot/3600)} of ${H(r.need)}`,"sleep",Math.round(r.SP*100)+"%")
-    +dial(r.body/100,bandCol(r.body),"Recovery",r.body>=67?"Primed":r.body>=34?"Maintaining":"Run down","recovery",Math.round(r.body)+"%")
+    +dial(r.body/100,bandCol(r.body),"Recovery",r.body>=67?"Ready":r.body>=34?"Maintaining":"Run down","recovery",Math.round(r.body)+"%")
     +dial(r.todayStrain/100,"var(--st)","Effort",`target ${r.noInt?BANDS[0].tt:B.tt}`,"strain",String(Math.round(r.todayStrain)),[tg[0]/100,tg[1]/100]);
   $("rScore").textContent=Math.round(r.score);
   $("rCall").textContent=r.noInt&&r.band===2?"Z2 only today":B.call;
@@ -1034,7 +1040,7 @@ function render(r){
   const eff=Math.round(r.todayStrain);
   if(eff>=tg[1]){$("rCall").textContent="Done for today";$("rWhy").textContent=`Morning score ${Math.round(r.score)}. Today's effort ${eff} is past your target (${tg[0]}–${tg[1]}): time to recover. Eat, drink, and aim for bed on time tonight.`}
   else if(eff>=tg[0]){$("rCall").textContent="Target reached";$("rWhy").textContent=`Morning score ${Math.round(r.score)}. Today's effort ${eff} is inside your target (${tg[0]}–${tg[1]}). If you do more, keep it easy and short.`}
-  $("calibNote").hidden=!r.calib;if(r.calib)$("calibNote").textContent=r.early?`Early score · night ${r.base+1}. For now it leans on your sleep and your morning check (${Math.round(r.ww*100)}% of the score); HRV and heart rate count more each night as Primed learns your normal. Fully personal after 4 weeks.`:`Calibrating · ${r.base} of 28 nights in your baseline. Scores stay closer to the middle until then.`;
+  $("calibNote").hidden=!r.calib;if(r.calib)$("calibNote").textContent=r.early?`Early score · night ${r.base+1}. For now it leans on your sleep and your morning check (${Math.round(r.ww*100)}% of the score); HRV and heart rate count more each night as Greenlit learns your normal. Fully personal after 4 weeks.`:`Calibrating · ${r.base} of 28 nights in your baseline. Scores stay closer to the middle until then.`;
   $("pBody").textContent=Math.round(r.body);$("pWell").textContent=r.well==null?"–":Math.round(r.well);
   $("pLoad").textContent=Math.round(r.loadS);$("pTarget").textContent=r.noInt?BANDS[0].tt:B.tt;
   $("gates").innerHTML=r.gates.map(([g,h])=>`<div class="gate ${h?"":"warn"}">${esc(g)}</div>`).join("");
@@ -1094,7 +1100,7 @@ function renderPlanner(){
 function renderRecovery(r){
   $("recRing").innerHTML=ringSVG(r.body/100,bandCol(r.body),Math.round(r.body)+"%","recovery");
   const cyc=r.cycle?`<div class="small" style="margin-top:6px;color:var(--sl)">Cycle day ${r.cycle.day} · ${r.cycle.name}: baselines adjusted for this phase.</div>`:"";
-  $("recHero").innerHTML=`<div class="num" style="font-size:clamp(28px,8vw,44px);line-height:1.05;color:${bandCol(r.body)}">${r.body>=67?"Primed":r.body>=34?"Maintaining":"Run down"}</div><div class="mute">Your normal is about 58%. ${r.body>=67?"Your body is ready for a hard day.":r.body>=34?"OK for steady training.":"Your body is asking for an easy day."}</div>${cyc}`;
+  $("recHero").innerHTML=`<div class="num" style="font-size:clamp(28px,8vw,44px);line-height:1.05;color:${bandCol(r.body)}">${r.body>=67?"Ready":r.body>=34?"Maintaining":"Run down"}</div><div class="mute">Your normal is about 58%. ${r.body>=67?"Your body is ready for a hard day.":r.body>=34?"OK for steady training.":"Your body is asking for an easy day."}</div>${cyc}`;
   const pc=x=>Math.round(x*100)+"%",parts=[["Body",r.body,R.well==null?"80%":pc(0.85-r.ww),bandCol(r.body)],["Wellness",r.well,r.well==null?"not done":pc(r.ww),"var(--mute)"],["Load",r.loadS,r.well==null?"20%":"15%","var(--st)"]];
   $("breakdown").innerHTML=parts.map(([n,v,w,c])=>`<div class="brow" data-i="${n.toLowerCase()}" role="button" tabindex="0"><span>${n} <span class="small mute">${w}</span></span><div class="meter"><span style="width:${v==null?0:v}%;background:${c}"></span></div><span class="num" style="font-size:20px;text-align:right">${v==null?"–":Math.round(v)}</span></div>`).join("")
     +`<div class="small mute">= Readiness <b style="color:var(--ink)">${Math.round(r.score)}</b>${r.lowItem?" (one level down for a low morning-check item)":""}</div>`;
@@ -1210,7 +1216,7 @@ function renderPlan(r){
   if(later.length){nx.hidden=false;nx.innerHTML='<h2 style="margin:12px 0 4px">Coming up</h2>'+later.map(p=>{const a=analyze(p.w);return`<div><span>${esc(lbl(p.date))} · ${esc(p.name)}</span><span class="mute">${esc(CLS[a.cls])} · ${hm(a.secs)}</span></div>`}).join("")}else nx.hidden=true;
 }
 
-// Web version: Garmin doesn't share planned workouts with apps, so you tell Primed what's on today (type + length)
+// Web version: Garmin doesn't share planned workouts with apps, so you tell Greenlit what's on today (type + length)
 // and get the same verdict as a synced workout. Average intensity per type (as a fraction of threshold) sets the load.
 const MP_TYPES=[["Rest",-1],["Recovery",0],["Endurance",1],["Tempo",2],["Threshold",3],["VO2 / intervals",4],["Strength",5]],MP_IF=[.5,.65,.75,.8,.82,.6],MP_MIN=[45,60,90,120,180,240];
 let MPDRAFT=null;
@@ -1236,7 +1242,7 @@ function renderManPlan(r){const b=$("planBody"),card=$("planCard"),L=mpList();
     const secs=m.min*60,IF=MP_IF[m.cls],tss=secs*IF*IF/36,a={cls:m.cls,secs,tss,known:true,strain:strainOf(2*tss+30)},v=verdict(r,a,null);card.classList.add(v.k);
     b.innerHTML=`<div class="wk"><b>${esc(MP_TYPES.find(t=>t[1]===m.cls)[0])}</b><span class="small mute">${hm(secs)} · ~${Math.round(a.strain)} effort</span></div><div class="verdict" style="color:${v.k==="go"?"var(--g)":v.k==="mod"?"var(--y)":"var(--r)"}">${esc(v.t)}</div><div class="instead">${esc(v.x)}</div><button type="button" class="mpEdit" style="width:auto;margin-top:10px;min-height:36px;padding:0 14px">Change</button>`;return}
   const d=MPDRAFT||(MPDRAFT={cls:null,min:90});
-  b.innerHTML=`<div class="small mute" style="margin-bottom:8px">What's planned today? Primed will tell you whether to do it as planned, shorten it or swap it.</div>
+  b.innerHTML=`<div class="small mute" style="margin-bottom:8px">What's planned today? Greenlit will tell you whether to do it as planned, shorten it or swap it.</div>
     <div class="seg3" id="mpType">${MP_TYPES.map(([n,c])=>`<button type="button" data-c="${c}" aria-pressed="${d.cls===c}">${n}</button>`).join("")}</div>
     ${d.cls!=null&&d.cls>=0?`<div class="small mute" style="margin:10px 0 6px">How long?</div><div class="seg3" id="mpMin">${MP_MIN.map(x=>`<button type="button" data-m="${x}" aria-pressed="${d.min===x}">${hm(x*60)}</button>`).join("")}</div>`:""}
     <button type="button" class="primary" id="mpSave" style="margin-top:12px" ${d.cls==null?"disabled":""}>${d.add?"Add workout":"Check it"}</button>${L.length?`<button type="button" id="mpCancel" style="width:100%;margin-top:8px;border:none;background:none;color:var(--mute)">Cancel</button>`:""}${L.length&&!d.add?'<button type="button" id="mpClear" style="width:100%;margin-top:4px;border:none;background:none;color:var(--mute)">Nothing planned</button>':""}`}
@@ -1260,7 +1266,7 @@ async function saveProfile(){const d=udoc("profile");if(DEMO)return;LS.set("prof
   try{await d.set({over:OVER,wake:WAKE});$("pMsg").textContent=Object.keys(OVER).length?"Saved. Your changes override Garmin for: "+Object.keys(OVER).join(", ")+".":"Saved. Using your Garmin values."}
   catch(e){$("pMsg").textContent="Saved on this device (account saving needs edit access to this app)."}}
 function garminTags(){const box=$("gTag");if(!box)return;if(WEB){box.hidden=true;return}const used=GKEYS.filter(k=>k in G&&!(k in OVER));
-  box.innerHTML=Object.keys(G).length?`<span class="up">✓ Connected to Garmin.</span> ${used.length?"Using Garmin for: "+used.map(k=>({sex:"sex",kg:"weight",cm:"height",dob:"birthday",ftp:"FTP",maxhr:"max HR",pace:"threshold pace",units:"units",clock:"clock"}[k])).join(", ")+".":"You've overridden every Garmin value."}${Object.keys(OVER).some(k=>GKEYS.includes(k))?` <button type="button" id="resetG" style="min-height:32px;font-size:13px;margin-left:6px">Use Garmin values</button>`:""}`:(WEB?"Garmin sends Primed your sleep, heart rate, HRV and activities, but it doesn't share your profile (birthday, weight, FTP, max HR) with apps. Fill these in once below: they set your sleep need, effort and calories.":"Garmin profile not loaded yet. Values below are defaults until it loads.")}
+  box.innerHTML=Object.keys(G).length?`<span class="up">✓ Connected to Garmin.</span> ${used.length?"Using Garmin for: "+used.map(k=>({sex:"sex",kg:"weight",cm:"height",dob:"birthday",ftp:"FTP",maxhr:"max HR",pace:"threshold pace",units:"units",clock:"clock"}[k])).join(", ")+".":"You've overridden every Garmin value."}${Object.keys(OVER).some(k=>GKEYS.includes(k))?` <button type="button" id="resetG" style="min-height:32px;font-size:13px;margin-left:6px">Use Garmin values</button>`:""}`:(WEB?"Garmin sends Greenlit your sleep, heart rate, HRV and activities, but it doesn't share your profile (birthday, weight, FTP, max HR) with apps. Fill these in once below: they set your sleep need, effort and calories.":"Garmin profile not loaded yet. Values below are defaults until it loads.")}
 document.addEventListener("click",e=>{if(e.target&&e.target.id==="resetG"){GKEYS.forEach(k=>delete OVER[k]);recomputeP();paintProfile();rescore();saveProfile()}});
 function applyP(){const a=ageFromDob(P.dob);if(a!=null)P.age=a;if(OVER.gSleep==null)P.gSleep=Math.round(sleepBase()*4)/4;P.sleepMode=+P.sleepMode||.85;setBands()}
 const paceShow=()=>{const s=paceSec();if(!s)return"";const t=IMP()?s*1.609344:s;return`${Math.floor(t/60)}:${String(Math.round(t%60)).padStart(2,"0")}`};
@@ -1312,17 +1318,17 @@ function info(k){
    illness:["Illness early warning","Watches your overnight signals for the pattern that often shows up 1–3 days before you feel sick: resting HR up, breathing rate up, HRV down, blood oxygen down. One signal alone is usually noise; two or more together, or the same one two nights running, is worth acting on.",
      r.ill.level?`${["","Watch","Warning"][r.ill.level]}: ${r.ill.sig.map(x=>x.t).join(", ")}.`:"Clear: everything is inside your normal range.",
      "Warning → rest or very easy, sleep more, drink more, and skip intensity even if you feel fine. Watch → keep it easy-moderate. This is an early hint, not a diagnosis."],
-   plan:["Today's training",(WEB?"Pick what's planned today (type and length); Garmin doesn't share its training calendar with apps. It's":"Your planned session from the Garmin calendar (synced from TrainingPeaks or Garmin Coach),")+" checked against today's readiness. Primed reads the hardest part of the session and its expected effort, then says Good to go, a shorter version, a swap, or rest.","Intensity comes from power vs your FTP, pace vs your threshold pace, or heart rate vs your zones.","If there's no plan for today, Primed shows what fits instead. Set your FTP, max HR and threshold pace in Profile so the verdicts are accurate."],
+   plan:["Today's training",(WEB?"Pick what's planned today (type and length); Garmin doesn't share its training calendar with apps. It's":"Your planned session from the Garmin calendar (synced from TrainingPeaks or Garmin Coach),")+" checked against today's readiness. Greenlit reads the hardest part of the session and its expected effort, then says Good to go, a shorter version, a swap, or rest.","Intensity comes from power vs your FTP, pace vs your threshold pace, or heart rate vs your zones.","If there's no plan for today, Greenlit shows what fits instead. Set your FTP, max HR and threshold pace in Profile so the verdicts are accurate."],
    sleepcols:["Hours slept vs needed","Each bar is one night's sleep. The tick is how much you needed that night: your base for your age and level, plus more after high-effort days and to pay back sleep debt.","Bars at or above the tick mean you met your need.","Several short nights in a row build debt, which raises tomorrow's need."],
    acts:["Today's activities","Every workout recorded today and the effort it added. Rides with a power meter are scored from power, runs from pace (if your threshold pace is set), everything else from heart rate.","'from power', 'from pace' or 'from HR' shows which method was used.","Power is the most accurate: it measures the work itself and isn't fooled by heat, caffeine or HR drift."],
    effort7:["Effort · last 7 days","Your total effort each day, including about 17 for normal daily life. The shaded zone on today's bar is today's target.","Use it to spot runs of hard days in a row.","Two or three hard days back to back is fine if readiness stays green; if it drops, the next day should be easy."],
    power:["Power profile","Your best average power for each duration across your last 30 rides, in watts and watts per kilo.","5-min power drives the cycling VO2max estimate.","It updates automatically when you set a new best. Short durations show sprint power, long ones endurance."],
-   psport:["Sport","Choose what you train. It changes which threshold Primed asks for and how sessions are scored.",P.sport==="run"?"Running: runs are scored from pace (with threshold pace set), everything else from heart rate.":P.sport==="ride"?"Cycling: rides are scored from power (with FTP), everything else from heart rate.":"Both: power for rides, pace for runs, heart rate for everything else.","You can change it any time."],
-   pabout:["About you","Sex, birthday, height, weight, body fat and athlete level. They set your sleep need (age and level), calories, VO2max per kilo, Primed Age and lean body mass.",WEB?"Garmin doesn't share these with apps, so enter them here. Update your weight when it changes.":"By default they come from your Garmin account; anything you change here overrides Garmin.","Body fat is optional. A DEXA scan is most accurate; calipers and smart scales are less reliable."],
-   pnums:["Training numbers",(P.sport==="run"?"Running threshold pace and max heart rate.":P.sport==="ride"?"FTP (cycling threshold power) and max heart rate.":"FTP (cycling threshold power), running threshold pace and max heart rate.")+" They turn your workouts into effort scores and decide how hard a planned session is.",WEB?"Garmin doesn't share these with apps, so enter your own. If you leave max HR empty at setup, Primed estimates it from your age (208 − 0.7 × age).":"By default they come from Garmin; enter your own if you've tested them.",P.sport==="run"?"Update threshold pace after a test or race (about your 1-hour race pace). A wrong pace makes every run's effort score wrong.":P.sport==="ride"?"Update FTP after a test or when rides start feeling easier. A wrong FTP makes every power-based number wrong.":"Update FTP and threshold pace after a test. Wrong numbers make every ride or run effort score wrong."],
-   accuracy:["Session ratings","After each session, rate how hard it felt and whether you hit your plan. Primed then checks whether your readiness colour actually predicts how your sessions go, so you can see if the score works for you.",(()=>{const n=Object.values(LOGS).filter(x=>!x.skip&&x.hit).length;return`${n} session${n===1?"":"s"} rated.`})(),"Rate honestly, including bad days. 8 ratings give a first answer, 20+ a reliable one."],
+   psport:["Sport","Choose what you train. It changes which threshold Greenlit asks for and how sessions are scored.",P.sport==="run"?"Running: runs are scored from pace (with threshold pace set), everything else from heart rate.":P.sport==="ride"?"Cycling: rides are scored from power (with FTP), everything else from heart rate.":"Both: power for rides, pace for runs, heart rate for everything else.","You can change it any time."],
+   pabout:["About you","Sex, birthday, height, weight, body fat and athlete level. They set your sleep need (age and level), calories, VO2max per kilo, Greenlit Age and lean body mass.",WEB?"Garmin doesn't share these with apps, so enter them here. Update your weight when it changes.":"By default they come from your Garmin account; anything you change here overrides Garmin.","Body fat is optional. A DEXA scan is most accurate; calipers and smart scales are less reliable."],
+   pnums:["Training numbers",(P.sport==="run"?"Running threshold pace and max heart rate.":P.sport==="ride"?"FTP (cycling threshold power) and max heart rate.":"FTP (cycling threshold power), running threshold pace and max heart rate.")+" They turn your workouts into effort scores and decide how hard a planned session is.",WEB?"Garmin doesn't share these with apps, so enter your own. If you leave max HR empty at setup, Greenlit estimates it from your age (208 − 0.7 × age).":"By default they come from Garmin; enter your own if you've tested them.",P.sport==="run"?"Update threshold pace after a test or race (about your 1-hour race pace). A wrong pace makes every run's effort score wrong.":P.sport==="ride"?"Update FTP after a test or when rides start feeling easier. A wrong FTP makes every power-based number wrong.":"Update FTP and threshold pace after a test. Wrong numbers make every ride or run effort score wrong."],
+   accuracy:["Session ratings","After each session, rate how hard it felt and whether you hit your plan. Greenlit then checks whether your readiness colour actually predicts how your sessions go, so you can see if the score works for you.",(()=>{const n=Object.values(LOGS).filter(x=>!x.skip&&x.hit).length;return`${n} session${n===1?"":"s"} rated.`})(),"Rate honestly, including bad days. 8 ratings give a first answer, 20+ a reliable one."],
    calib:["Calibrating","Every score compares you with your own last 28 nights. Until then the baseline is less certain: in the first week the score leans on your sleep and morning check, and HRV and heart rate count more each night.",`${r.base} of 28 nights so far.`,"Wear your watch every night and do the morning check. Scores become fully personal after 4 weeks."],
-   readiness:["Readiness","Today's single score: 65% Body (recovery), 20% your morning check, 15% training load (in your first weeks the morning check counts up to 40%, because Primed doesn't know your body yet). It decides the colour and the call.",`${Math.round(r.score)} today → ${B.call}.${r.gates.length?" A hard stop applies: "+r.gates[0][0]:""}`,"67+ go hard · 34–66 steady Z2 or short intensity · 33 or less easy or rest. Hard stops (illness, not recovered) always win."],
+   readiness:["Readiness","Today's single score: 65% Body (recovery), 20% your morning check, 15% training load (in your first weeks the morning check counts up to 40%, because Greenlit doesn't know your body yet). It decides the colour and the call.",`${Math.round(r.score)} today → ${B.call}.${r.gates.length?" A hard stop applies: "+r.gates[0][0]:""}`,"67+ go hard · 34–66 steady Z2 or short intensity · 33 or less easy or rest. Hard stops (illness, not recovered) always win."],
    recovery:["Recovery","How recovered your body is, from HRV, resting HR, sleep, breathing and bedtime regularity, compared with your own last 28 nights. 1–99%, your normal is about 58%.",`${Math.round(r.body)}% today.`,r.body>=67?"Your body can take a hard session.":r.body>=34?"Fine for steady training. Keep intensity short.":"Your body wants an easy day or rest."],
    body:["Body","Your Recovery score, used as 65% of Readiness (45% in your first week, when the morning check counts more; 80% if you skip the morning check).",`${Math.round(r.body)} today.`,"Improve it with consistent sleep, easy days after hard ones, and less late caffeine and alcohol."],
    wellness:["Morning check","How you feel: freshness, muscles, stress and motivation, 1–5 each. 20% of Readiness (40% in your first week); after 7 check-ins, half of it compares today with your usual answers. Research shows how athletes feel tracks training load as well as or better than many sensors.",r.well==null?"Not done today.":`${Math.round(r.well)} today.${r.lowItem?" One item was 2 or lower, so the call dropped one level.":""}`,"Do it every morning before looking at the numbers, so they don't bias you."],
@@ -1352,9 +1358,9 @@ function info(k){
    vo2:["VO2max · cycling","How much oxygen your body can use, per kg per minute. Estimated from your best 5-minute power: 10.8 × W/kg + 7.",$("fitGrid").querySelector(".v")?`${$("fitGrid").querySelector(".v").textContent} ml/kg/min.`:"–","It moves only when you set a new 5-min best, so test every few weeks."],
    vo2run:["VO2max · running","Estimated from your threshold pace using the Daniels running formula.",P.pace?`From ${P.pace}/km.`:"Set your threshold pace in Profile.","Update your threshold pace after a good race or test."],
    vo2hr:["HR cross-check","A rough VO2max from max HR ÷ resting HR × 15.3. Useful as a sanity check on the power-based number.","",""],
-   page:["Primed Age","Your physiological age from up to 8 research-backed markers: VO2max, resting heart rate, sleep duration, sleep regularity, daily activity, vigorous training, strength training and (if you add body fat %) lean body mass. Each is compared with a typical person your age and turned into years using mortality research.",(()=>{const a=primedAge();return a?`${a.age.toFixed(1)} vs your real age of ${P.age}.`:""})(),"It moves slowly. Watch the Aging trend week to week instead."],
-   pace:["Aging trend","How fast your Primed Age would change per calendar year if your last 14 days of habits continued. 1.0x = ageing normally, below 1 = slower, below 0 = getting younger. Range −1x to 3x.",(()=>{const a=primedAge();return a?`${a.pace.toFixed(1)}x right now.`:""})(),"Consistent sleep, regular training and a strength session or two each week push it down."],
-   ageadj:["Age adjustment","The research on habits and mortality is mostly in adults aged 40–70. Two things change at other ages. 1) What people die of: at 15–24 most deaths are accidents, suicide and homicide, which fitness and sleep don't change, so a marker's effect on your total risk is smaller. 2) How strong each marker is: fitness stays just as protective from 30 to 95 (Kokkinos, JACC 2022), activity becomes more protective with age (JAMA Network Open 2024), and most other risk factors weaken with age on a relative scale (Mehta 2019).",(()=>{const f=interp(P.age,FDIS);return`At ${P.age}, markers act on about ${Math.round(f*100)}% of mortality.`})(),"Your Primed Age moves less now and more as you get older, so habits built now pay off most later."],
+   page:["Greenlit Age","Your physiological age from up to 8 research-backed markers: VO2max, resting heart rate, sleep duration, sleep regularity, daily activity, vigorous training, strength training and (if you add body fat %) lean body mass. Each is compared with a typical person your age and turned into years using mortality research.",(()=>{const a=primedAge();return a?`${a.age.toFixed(1)} vs your real age of ${P.age}.`:""})(),"It moves slowly. Watch the Aging trend week to week instead."],
+   pace:["Aging trend","How fast your Greenlit Age would change per calendar year if your last 14 days of habits continued. 1.0x = ageing normally, below 1 = slower, below 0 = getting younger. Range −1x to 3x.",(()=>{const a=primedAge();return a?`${a.pace.toFixed(1)}x right now.`:""})(),"Consistent sleep, regular training and a strength session or two each week push it down."],
+   ageadj:["Age adjustment","The research on habits and mortality is mostly in adults aged 40–70. Two things change at other ages. 1) What people die of: at 15–24 most deaths are accidents, suicide and homicide, which fitness and sleep don't change, so a marker's effect on your total risk is smaller. 2) How strong each marker is: fitness stays just as protective from 30 to 95 (Kokkinos, JACC 2022), activity becomes more protective with age (JAMA Network Open 2024), and most other risk factors weaken with age on a relative scale (Mehta 2019).",(()=>{const f=interp(P.age,FDIS);return`At ${P.age}, markers act on about ${Math.round(f*100)}% of mortality.`})(),"Your Greenlit Age moves less now and more as you get older, so habits built now pay off most later."],
    a_vo2:["VO2max","The strongest single predictor of how long people live. In meta-analyses each +1 MET (3.5 ml/kg/min) of fitness is linked to roughly 11–17% lower all-cause mortality (Kodama 2009; Lang 2024).",`Yours vs a typical ${P.age}-year-old ${P.sex==="f"?"woman":"man"} (≈${vo2Ref()}). Capped at ±3 METs.`,"Intervals at VO2 intensity (3–8 min efforts) raise it most."],
    a_rhr:["Resting heart rate","A meta-analysis of 46 studies and 1.2 million people found 9% higher all-cause mortality for every +10 bpm (Zhang, CMAJ 2016).","Compared with a typical 70 bpm.","Aerobic training lowers it; poor sleep, alcohol and stress raise it."],
    a_sleep:["Sleep duration","Both short (<6–7 h) and very long sleep are linked to higher mortality (Cappuccio, Sleep 2010: RR 1.12 short, 1.30 long). Very long sleep is likely a marker of illness, so it only counts above 9.5 h here.","Average of your recent nights.","Aim for 7.5–9 h. Athletes in heavy training often need the top of that."],
@@ -1409,9 +1415,9 @@ function startDemo(){if(!DEMO){PSAVE=JSON.stringify(P);LOGSAVE=LOGS}CHAT=[];DEMO
 function exitDemo(){if(PSAVE){Object.assign(P,JSON.parse(PSAVE));PSAVE=null;paintProfile()}if(LOGSAVE){LOGS=LOGSAVE;LOGSAVE=null}CHAT=[];DEMO=false;$("demoBar").hidden=true;W={fatigue:0,soreness:0,stress:0,motivation:0};paintQ();DATA=null;R=null;try{history.replaceState(null,"","#today")}catch(_){}route("today");boot()}
 $("ctaDemo").addEventListener("click",startDemo);$("demoBtn2").addEventListener("click",startDemo);$("exitDemo").addEventListener("click",exitDemo);
 if(WEB){const c=$("ctaOpen");if(!WEB.signedIn()){c.textContent="Connect Garmin";c.href="/auth/garmin/start";c.addEventListener("click",e=>{e.preventDefault();c.textContent="Opening Garmin…";WEB.connect()})}if(WEB.authError){const n=document.createElement("p");n.className="small";n.style.color="var(--r)";n.textContent=WEB.authError;c.parentElement.after(n)}}
-$("phoneDials").innerHTML=dial(.92,"var(--sl)","Sleep","7.8 h","welcome","92%")+dial(.84,"var(--g)","Recovery","Primed","welcome","84%")+dial(.55,"var(--st)","Effort","target 65–85","welcome","55",[.65,.85]);
+$("phoneDials").innerHTML=dial(.92,"var(--sl)","Sleep","7.8 h","welcome","92%")+dial(.84,"var(--g)","Recovery","Ready","welcome","84%")+dial(.55,"var(--st)","Effort","target 65–85","welcome","55",[.65,.85]);
 
-/* ---------- Primed Age ---------- */
+/* ---------- Greenlit Age ---------- */
 const BETA=Math.log(2)/8.1;
 const yrs=hr=>Math.log(hr)/BETA;
 const interp=(x,pts)=>{if(x<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++){if(x<=pts[i][0]){const[a,b]=pts[i-1],[c,d]=pts[i];return b+(d-b)*(x-a)/(c-a)}}return pts[pts.length-1][1]};
@@ -1485,7 +1491,7 @@ function weekStats(){
 const fmtD=k=>new Date(k+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"});
 function renderWeek(){
   const w=weekStats();if(!w){$("report").innerHTML='<div class="sk" style="height:360px"></div>';return}
-  $("report").innerHTML=`<div class="wk"><span style="display:flex;gap:8px;align-items:center;font:700 18px 'Barlow Condensed'">${$("deskNav")?'<svg width="20" height="20" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="none" stroke="#16c47f" stroke-width="7" stroke-dasharray="108 200" transform="rotate(-90 32 32)" stroke-linecap="round"/><circle cx="32" cy="32" r="13" fill="none" stroke="#2ad1b6" stroke-width="7" stroke-dasharray="55 200" transform="rotate(30 32 32)" stroke-linecap="round"/><circle cx="32" cy="32" r="4.5" fill="#ff7a45"/></svg>':""}PRIMED</span><span class="mute small">${fmtD(w.from)} – ${fmtD(w.to)}</span></div>
+  $("report").innerHTML=`<div class="wk"><span style="display:flex;gap:8px;align-items:center;font:700 18px 'Barlow Condensed'">${$("deskNav")?'<svg width="20" height="20" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="none" stroke="#16c47f" stroke-width="7" stroke-dasharray="108 200" transform="rotate(-90 32 32)" stroke-linecap="round"/><circle cx="32" cy="32" r="13" fill="none" stroke="#2ad1b6" stroke-width="7" stroke-dasharray="55 200" transform="rotate(30 32 32)" stroke-linecap="round"/><circle cx="32" cy="32" r="4.5" fill="#ff7a45"/></svg>':""}GREENLIT</span><span class="mute small">${fmtD(w.from)} – ${fmtD(w.to)}</span></div>
     <div class="num" style="font-size:34px;line-height:1.05;margin-top:12px">Your week</div>
     <div class="rgrid">${[[w.rec==null?0:w.rec/100,bandCol(w.rec),w.rec==null?"–":Math.round(w.rec)+"%","Recovery"],[w.sp||0,"#2ad1b6",w.sp==null?"–":Math.round(w.sp*100)+"%","Sleep"],[(w.strain||0)/100,"#ff7a45",w.strain==null?"–":String(Math.round(w.strain)),"Effort"]].map(([p,c,b,l])=>dial(p,c,l,"weekly average","week",b)).join("")}</div>
     <div class="small mute">Recovery by day</div><div class="dots">${w.cols.map((c,i)=>`<i style="background:${c}" title="${w.days[i].date}"></i>`).join("")}</div>
@@ -1507,7 +1513,7 @@ async function saveReport(){
   const T=(t,X,Y,f,col,al)=>{x.font=f;x.fillStyle=col||"#eef2f6";x.textAlign=al||"left";x.fillText(t,X,Y)};
   const arc=(cx,cy,r,w2,a0,a1,col)=>{x.beginPath();x.arc(cx,cy,r,a0,a1);x.strokeStyle=col;x.lineWidth=w2;x.lineCap="round";x.stroke()};
   arc(110,110,30,10,-Math.PI/2,-Math.PI/2+Math.PI*1.1,"#16c47f");arc(110,110,16,10,Math.PI/6,Math.PI/6+Math.PI*.9,"#2ad1b6");x.beginPath();x.arc(110,110,6,0,7);x.fillStyle="#ff7a45";x.fill();
-  T("PRIMED",160,126,"700 46px 'Barlow Condensed'");T(`${fmtD(w.from)} – ${fmtD(w.to)}`,1000,126,"500 32px Barlow","#8b96a5","right");
+  T("GREENLIT",160,126,"700 46px 'Barlow Condensed'");T(`${fmtD(w.from)} – ${fmtD(w.to)}`,1000,126,"500 32px Barlow","#8b96a5","right");
   T("Your week",80,260,"700 96px 'Barlow Condensed'");T("Data: "+SRC(),80,310,"500 26px Barlow","#8b96a5");
   const rings=[[w.rec==null?0:w.rec/100,w.rec==null?"#232a34":w.rec>=67?"#16c47f":w.rec>=34?"#f5c400":"#ff4d4f",w.rec==null?"–":Math.round(w.rec)+"%","RECOVERY"],[w.sp||0,"#2ad1b6",w.sp==null?"–":Math.round(w.sp*100)+"%","SLEEP"],[(w.strain||0)/100,"#ff7a45",w.strain==null?"–":String(Math.round(w.strain)),"EFFORT"]];
   rings.forEach(([p,col,b,l],i)=>{const y=380+i*105;T(l,80,y,"700 30px Barlow","#eef2f6");T(b,1000,y,"700 64px 'Barlow Condensed'",col,"right");
@@ -1587,12 +1593,12 @@ function coachOpen(){chatPaint()}
 async function coachAsk(q){
   q=String(q||"").trim();if(!q||COACH_BUSY)return;
   const sample=await claude.use("sample");
-  if(!sample){CHAT.push({role:"user",content:q},{role:"assistant",content:WEB?"Connect Garmin first, then ask the coach anything about your numbers.":"The coach needs Claude. Open Primed on claude.ai or in the Claude app."});chatPaint();return}
+  if(!sample){CHAT.push({role:"user",content:q},{role:"assistant",content:WEB?"Connect Garmin first, then ask the coach anything about your numbers.":"The coach needs Claude. Open Greenlit on claude.ai or in the Claude app."});chatPaint();return}
   if(!R){CHAT.push({role:"user",content:q},{role:"assistant",content:"Your numbers haven't loaded yet. Try again once Today shows a score."});chatPaint();return}
   COACH_BUSY=true;$("askB").disabled=true;
   const hist=CHAT.filter(m=>!m.wait&&!m.err).slice(-8);
   CHAT.push({role:"user",content:q});const ans={role:"assistant",content:"Thinking…",wait:true};CHAT.push(ans);chatPaint();
-  const sys=`You are the coach inside Primed, a training-readiness app for cyclists and runners. Primed's own engine already decided today's colour, call and effort target (effort is on a 0–100 scale); explain and apply them, don't overrule a hard stop. Use only the athlete's data below plus sound sports-science knowledge. Be specific with their numbers, practical and brief: 2–5 short sentences or a few short lines, plain text, no markdown, no headings. If something sounds medical (chest pain, fainting, fever, injury), say to stop and see a doctor. If the data doesn't answer the question, say so.\n\nATHLETE DATA (JSON):\n${JSON.stringify(coachCtx())}`;
+  const sys=`You are the coach inside Greenlit, a training-readiness app for cyclists and runners. Greenlit's own engine already decided today's colour, call and effort target (effort is on a 0–100 scale); explain and apply them, don't overrule a hard stop. Use only the athlete's data below plus sound sports-science knowledge. Be specific with their numbers, practical and brief: 2–5 short sentences or a few short lines, plain text, no markdown, no headings. If something sounds medical (chest pain, fainting, fever, injury), say to stop and see a doctor. If the data doesn't answer the question, say so.\n\nATHLETE DATA (JSON):\n${JSON.stringify(coachCtx())}`;
   const msgs=hist.length?[{role:"user",content:sys+"\n\nQuestion: "+hist[0].content},...hist.slice(1),{role:"user",content:q}]:[{role:"user",content:sys+"\n\nQuestion: "+q}];
   if(msgs.length>1&&msgs[1].role==="user")msgs.splice(1,0,{role:"assistant",content:"OK."});
   COACH_AB=new AbortController();
@@ -1607,9 +1613,9 @@ $("sugg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)c
 
 /* ---------- your data: export / delete ---------- */
 $("expBtn").addEventListener("click",async()=>{
-  const out={app:"Primed",version:APPV,dataSource:SRC(),exportedAt:new Date().toISOString(),profile:{...P},yourChanges:OVER,fromGarmin:G,wakeTime:WAKE,morningCheckToday:{...W,illness:ILL},morningCheckHistory:WH,naps:NAPS,plannedByHand:MANPLAN,sessionRatings:LOGS,history:HIST,today:R?{readiness:Math.round(R.score),recovery:Math.round(R.body),strain:+R.todayStrain.toFixed(1),sleepPct:Math.round(R.SP*100)}:null};
+  const out={app:"Greenlit",version:APPV,dataSource:SRC(),exportedAt:new Date().toISOString(),profile:{...P},yourChanges:OVER,fromGarmin:G,wakeTime:WAKE,morningCheckToday:{...W,illness:ILL},morningCheckHistory:WH,naps:NAPS,plannedByHand:MANPLAN,sessionRatings:LOGS,history:HIST,today:R?{readiness:Math.round(R.score),recovery:Math.round(R.body),strain:+R.todayStrain.toFixed(1),sleepPct:Math.round(R.SP*100)}:null};
   const dl=await claude.use("downloads");
-  if(!dl){$("dMsg").textContent="Saving files isn't available in this view. Open Primed on claude.ai to export.";return}
+  if(!dl){$("dMsg").textContent="Saving files isn't available in this view. Open Greenlit on claude.ai to export.";return}
   try{await dl.save({filename:`primed-data-${today}.json`,data:new Blob([JSON.stringify(out,null,2)],{type:"application/json"})});$("dMsg").textContent="Exported."}
   catch(e){$("dMsg").textContent=e&&e.code==="declined"?"Not saved.":"Couldn't export ("+(e&&e.code||"error")+")."}});
 $("delBtn").addEventListener("click",()=>{if(DEMO){$("dMsg").textContent="Exit the demo first.";return}$("delBox").hidden=false});
@@ -1622,13 +1628,13 @@ $("delYes").addEventListener("click",async()=>{
     if(IS_OWNER){for(const c of["days","wellness"]){try{const q=await db.collection(c).limit(1000).get();for(const d of q.docs){try{await db.doc(`${c}/${d.id}`).delete();n++}catch(e){fail++}}}catch(e){}}
       for(const k of["settings/profile","settings/wake"])try{await db.doc(k).delete()}catch(e){}}}
   OVER={};LOGS={};HIST=[];WH={};NAPS={};MANPLAN={};WAKE=null;W={fatigue:0,soreness:0,stress:0,motivation:0};ILL="none";lastSaved="";paintQ();recomputeP();paintProfile();paintWellCard();rescore();renderAcc();
-  $("delBox").hidden=true;$("delYes").disabled=false;$("dMsg").textContent=fail?`Deleted ${n} items; ${fail} couldn't be removed. Try again.`:"Deleted. Settings are back to your Garmin values. Opening Primed again will start fresh history from today.";
+  $("delBox").hidden=true;$("delYes").disabled=false;$("dMsg").textContent=fail?`Deleted ${n} items; ${fail} couldn't be removed. Try again.`:"Deleted. Settings are back to your Garmin values. Opening Greenlit again will start fresh history from today.";
 });
 
 /* ---------- home-screen install (web only) ---------- */
 function paintInstall(){const c=$("installCard");if(!WEB||WEB.standalone()||LS.get("installX")||DEMO){c.hidden=true;return}
   c.hidden=false;const can=WEB.canPrompt();$("installBtn").hidden=!can;
-  $("installHow").textContent=can?"Opens full screen like an app, loads instantly and works offline.":WEB.isIOS()?"In Safari, tap the Share button (square with an arrow), then \"Add to Home Screen\". Primed then opens full screen like an app.":"Open your browser menu (⋮) and tap \"Install app\" or \"Add to Home screen\"."}
+  $("installHow").textContent=can?"Opens full screen like an app, loads instantly and works offline.":WEB.isIOS()?"In Safari, tap the Share button (square with an arrow), then \"Add to Home Screen\". Greenlit then opens full screen like an app.":"Open your browser menu (⋮) and tap \"Install app\" or \"Add to Home screen\"."}
 $("installX").addEventListener("click",()=>{LS.set("installX",1);$("installCard").hidden=true});
 $("installBtn").addEventListener("click",async()=>{if(await WEB.install()){LS.set("installX",1);$("installCard").hidden=true}else paintInstall()});
 window.addEventListener("primed-installable",paintInstall);
@@ -1638,7 +1644,7 @@ async function paintPush(){if(!WEB||DEMO||!WEB.signedIn()){$("pushCard").hidden=
   $("pushCard").hidden=!(st==="off"&&WEB.standalone()&&!LS.get("pushX")&&R);
   $("pushSet").hidden=false;
   const T={on:["On. You'll get one notification each morning when your score is ready.","Turn off"],off:["Off. Turn it on to get a ping each morning when your score is ready.","Turn on"],
-    blocked:["Blocked in your phone's settings. Allow notifications for Primed there, then come back.",""],needs_home_screen:["On iPhone, notifications only work in the Home Screen app. Add Primed to your Home Screen (Share → Add to Home Screen), open it from there, and turn this on.",""],
+    blocked:["Blocked in your phone's settings. Allow notifications for Greenlit there, then come back.",""],needs_home_screen:["On iPhone, notifications only work in the Home Screen app. Add Greenlit to your Home Screen (Share → Add to Home Screen), open it from there, and turn this on.",""],
     unsupported:["This browser can't show notifications. Try Chrome on Android, or the Home Screen app on iPhone.",""]}[st];
   $("pushSetTxt").textContent=T[0];$("pushSetBtn").textContent=T[1];$("pushSetBtn").hidden=!T[1];$("pushSetBtn").dataset.st=st}
 async function pushTurnOn(msgEl){msgEl.style.color="var(--mute)";msgEl.textContent="Turning on…";
@@ -1646,7 +1652,7 @@ async function pushTurnOn(msgEl){msgEl.style.color="var(--mute)";msgEl.textConte
   catch(e){msgEl.style.color="var(--bad,#ff6b6b)";msgEl.textContent=(e&&e.message)||"Couldn't turn on notifications.";if(!(e&&["blocked","unsupported"].includes(e.code)))logErr("push_on",e)}
   paintPush()}
 $("pushBtn").addEventListener("click",()=>pushTurnOn($("pushMsg")));
-// History: shown when Garmin says the user hasn't allowed Historical Data and Primed doesn't have 4 weeks yet.
+// History: shown when Garmin says the user hasn't allowed Historical Data and Greenlit doesn't have 4 weeks yet.
 const HIST_ON=false;   // Garmin's Starter tier has no history: turn on after an Enterprise upgrade
 function paintHist(m){const c=$("histCard");if(!c||!HIST_ON)return;const bf=m&&m.backfill,done=bf&&bf.result&&!bf.result.denied;
   c.hidden=!(WEB&&!DEMO&&m&&m.history===false&&!done&&(m.nights||0)<28&&!LS.get("histX"))}
@@ -1686,6 +1692,13 @@ $("napAdd").addEventListener("click",()=>{const m=Math.round(+$("napMins").value
   (NAPS[day]=NAPS[day]||[]).push({s:st,m});NAPS[day].sort((a,b)=>hhmm(a.s)-hhmm(b.s));
   msg.style.color="var(--sl)";msg.textContent=`Added: ${H(m/60)}${day===today?" counts toward today's sleep and tonight's need.":" counts toward last night's need."}`;$("napMins").value="";napsChanged()});
 $("napList").addEventListener("click",e=>{const b=e.target.closest("button[data-nd]");if(!b)return;const a=NAPS[b.dataset.nd]||[];a.splice(+b.dataset.ni,1);$("napMsg").textContent="";napsChanged()});
+// Optional email (web version).
+var ME_EMAIL=null;
+function paintEmail(){const c=$("emailCard");if(!c)return;c.hidden=!(WEB&&!DEMO&&WEB.signedIn());if(c.hidden||!ME_EMAIL)return;$("emEmail").value=ME_EMAIL.email||"";$("emUpd").checked=!!ME_EMAIL.emailUpdates}
+if(WEB){$("emSave").addEventListener("click",async()=>{const e=$("emEmail").value.trim(),m=$("emMsg");
+  if(e&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)){m.style.color="var(--mute)";m.textContent="That email doesn't look right.";return}
+  try{ME_EMAIL=await WEB.api("/api/me/email",{method:"POST",body:JSON.stringify({email:e,updates:$("emUpd").checked})});m.style.color="var(--sl)";m.textContent=e?"Saved.":"Email removed."}
+  catch(err){m.style.color="var(--bad,#ff6b6b)";m.textContent="Couldn't save. Try again."}})}
 // Feedback (web version): stored with the fault log, so it reaches the owner's hourly alert.
 if(WEB){$("fbCard").hidden=false;$("fbSend").addEventListener("click",async()=>{const t=$("fbText").value.trim(),m=$("fbMsg");
   if(t.length<3){m.style.color="var(--mute)";m.textContent="Write a few words first.";return}
@@ -1699,10 +1712,10 @@ $("pushX").addEventListener("click",()=>{LS.set("pushX",1);$("pushCard").hidden=
 $("pushSetBtn").addEventListener("click",async e=>{if(e.target.dataset.st==="on"){try{await WEB.pushOff()}catch(_){}paintPush()}else pushTurnOn($("pushSetTxt"))});
 /* ---------- first-run tour ---------- */
 const TOUR=[
- ["One number every morning","Primed reads your sleep, heart rate, HRV and training, compares them with your own normal, and gives you a readiness score and a clear call for today.",'<span class="num" style="font-size:72px;color:var(--g);line-height:1">83</span><span style="font:700 26px Barlow,system-ui,sans-serif">Go hard</span>'],
- ["The colours tell you what to do","Green: hard session OK. Yellow: steady or shorter. Red: easy or rest. If your body shows a hard stop (not recovered, getting sick), Primed overrides the score.",'<span class="pill" style="background:rgba(47,210,122,.15);color:var(--g)">Green · go</span><span class="pill" style="background:rgba(242,194,48,.15);color:var(--y)">Yellow · steady</span><span class="pill" style="background:rgba(255,90,90,.15);color:var(--r)">Red · easy</span>'],
- ["10-second morning check","Four quick taps on how you feel. It's 20% of your score (40% in your first week, while Primed learns your body), because how you feel catches things your watch can't.",'<span class="k">1</span><span class="k">2</span><span class="k">3</span><span class="k" style="background:var(--st);color:#1a0d05;border-color:var(--st)">4</span><span class="k">5</span>'],
- ["Rate your sessions","After a workout, say how hard it felt and whether you hit your plan. Over time Primed shows whether your score really predicts your good days.",'<span class="pill" style="background:var(--card2);border:1px solid var(--line)">Yes</span><span class="pill" style="background:var(--card2);border:1px solid var(--line)">Partly</span><span class="pill" style="background:var(--card2);border:1px solid var(--line)">No</span>'],
+ ["One number every morning","Greenlit reads your sleep, heart rate, HRV and training, compares them with your own normal, and gives you a readiness score and a clear call for today.",'<span class="num" style="font-size:72px;color:var(--g);line-height:1">83</span><span style="font:700 26px Barlow,system-ui,sans-serif">Go hard</span>'],
+ ["The colours tell you what to do","Green: hard session OK. Yellow: steady or shorter. Red: easy or rest. If your body shows a hard stop (not recovered, getting sick), Greenlit overrides the score.",'<span class="pill" style="background:rgba(47,210,122,.15);color:var(--g)">Green · go</span><span class="pill" style="background:rgba(242,194,48,.15);color:var(--y)">Yellow · steady</span><span class="pill" style="background:rgba(255,90,90,.15);color:var(--r)">Red · easy</span>'],
+ ["10-second morning check","Four quick taps on how you feel. It's 20% of your score (40% in your first week, while Greenlit learns your body), because how you feel catches things your watch can't.",'<span class="k">1</span><span class="k">2</span><span class="k">3</span><span class="k" style="background:var(--st);color:#1a0d05;border-color:var(--st)">4</span><span class="k">5</span>'],
+ ["Rate your sessions","After a workout, say how hard it felt and whether you hit your plan. Over time Greenlit shows whether your score really predicts your good days.",'<span class="pill" style="background:var(--card2);border:1px solid var(--line)">Yes</span><span class="pill" style="background:var(--card2);border:1px solid var(--line)">Partly</span><span class="pill" style="background:var(--card2);border:1px solid var(--line)">No</span>'],
  ["Tap any title to learn more","Every score and card explains what it means and what to do with it. Your first score appears after your first night; it becomes fully personal after 4 weeks.",'<span class="num" style="font-size:40px">ⓘ</span>']];
 let TI=0;
 function tourPaint(){const[t,b,v]=TOUR[TI];$("tourT").textContent=t;$("tourB").textContent=b;$("tourV").innerHTML=v;
@@ -1723,7 +1736,9 @@ $("suSave").addEventListener("click",()=>{const v=id=>$(id).value.trim(),m=$("su
   if(!(cm>=120&&cm<=230)){m.textContent="Add your height in cm (120–230).";return}
   if(v("suFtp")&&!(ftp>=80&&ftp<=700)){m.textContent="FTP should be 80–700 W, or leave it empty.";return}
   if(v("suHr")&&!(hr>=140&&hr<=235)){m.textContent="Max heart rate should be 140–235, or leave it empty.";return}
+  const em=v("suEmail");if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){m.textContent="That email doesn't look right, or leave it empty.";return}
   m.textContent="";
+  if(em)WEB.api("/api/me/email",{method:"POST",body:JSON.stringify({email:em,updates:$("suUpd").checked})}).then(r=>{ME_EMAIL=r;paintEmail()}).catch(e=>logErr("save_email",e));
   // fill the Profile form and save through it, so validation and storage are the same as there
   const sp=document.querySelector("#suSport button[aria-pressed=true]");if(sp){const b=document.querySelector(`#sportSeg button[data-s="${sp.dataset.s}"]`);if(b)b.click()}
   if($("fUnits").value!=="metric"){$("fUnits").value="metric";$("fUnits").dispatchEvent(new Event("change"))}
@@ -1765,7 +1780,7 @@ window.addEventListener("error",ev=>{logErr("script",{code:"script_error",messag
 window.addEventListener("unhandledrejection",ev=>{logErr("promise",ev.reason||{code:"unhandled"})});
 function banner(t,err){const b=$("banner");b.hidden=!t;b.textContent=t||"";
   if(t&&err){const btn=document.createElement("button");btn.type="button";btn.textContent="Report problem";btn.style.cssText="min-height:34px;font-size:13px;margin-left:10px";
-    btn.addEventListener("click",async()=>{const txt=`Primed problem report\nwhen: ${new Date().toLocaleString()}\napp: ${APPV}\n`+ERRS.slice(-5).map(x=>`${x.where}: ${x.code} ${x.msg}`).join("\n");
+    btn.addEventListener("click",async()=>{const txt=`Greenlit problem report\nwhen: ${new Date().toLocaleString()}\napp: ${APPV}\n`+ERRS.slice(-5).map(x=>`${x.where}: ${x.code} ${x.msg}`).join("\n");
       let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(_){}
       if(COMMENTS&&COMMENTS.openComposer){try{await COMMENTS.openComposer({element:b})}catch(_){}}
       btn.textContent=ok?"Copied: paste it to Boaz":"Screenshot this and send it to Boaz"});b.appendChild(btn)}}
@@ -1838,10 +1853,10 @@ function renderCalib(n){
   $("calibCard").innerHTML=`<h2>Getting to know you</h2>
    <div class="callrow"><span class="score num" style="color:var(--sl)">🌙</span><span class="verb">First score tomorrow morning</span></div>
    <div style="line-height:1.9">✅ Garmin connected<br>${DATA&&DATA.steps&&DATA.steps.length?"✅":"⏳"} ${esc(got)}<br>🌙 Wear your watch to sleep tonight<br>${prof?"⬜ <a href=\"#profile\" style=\"color:var(--st)\">Add your details in Profile</a> (birthday, weight, max HR, FTP)":"✅ Profile filled in"}</div>
-   <p class="small mute" style="margin:12px 0 0">Your first score arrives tomorrow morning, once your watch syncs your first night. Early scores lean on your sleep, then get more personal every night as Primed learns your normal (fully personal after 4 weeks). Garmin doesn't share past data with new apps, so it starts from tonight.</p>
+   <p class="small mute" style="margin:12px 0 0">Your first score arrives tomorrow morning, once your watch syncs your first night. Early scores lean on your sleep, then get more personal every night as Greenlit learns your normal (fully personal after 4 weeks). Garmin doesn't share past data with new apps, so it starts from tonight.</p>
    <div class="btnrow" style="margin-top:12px"><button type="button" id="calibDemo">See what it will look like</button></div>`;
   $("calibDemo").onclick=()=>startDemo();
-  $("planBody").textContent=DATA&&DATA.planErr&&DATA.planErr!=="manual"?DATA.planErr:"After your first score, tell Primed what's planned and it will check it against your readiness.";
+  $("planBody").textContent=DATA&&DATA.planErr&&DATA.planErr!=="manual"?DATA.planErr:"After your first score, tell Greenlit what's planned and it will check it against your readiness.";
   if(!renderCalib.toured){renderCalib.toured=1;setTimeout(()=>tourOpen(false),600)}
 }
 function rescore(){$("calibCard").hidden=true;$("callCard").hidden=false;$("dials").hidden=false;if(!DATA)return;try{const r=engine(DATA);render(r);persist(r);paintWellCard()}catch(e){if(!(e&&e.code==="few"))logErr("engine",e);if(e&&e.calib!=null){$("rScore").textContent="–";$("rScore").classList.remove("sk");renderCalib(e.calib);return}$("rCall").textContent=e&&e.calib!=null?`Calibrating · night ${e.calib} of ${MINN}`:"Can't score yet";banner(errText(e),!(e&&e.code==="few"))}}
@@ -1902,7 +1917,7 @@ async function boot(){
     if(!Object.keys(LOGS).length)LOGS=LS.get("logs")||{};
   }else{LOGS=LS.get("logs")||{};WH=LS.get("wellhist")||{};NAPS=LS.get("naps")||{};MANPLAN=LS.get("manplan")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
   if(WEB){setTimeout(paintInstall,800);setTimeout(paintPush,900)}
-  if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m&&m.device){DEV=String(m.device).replace(/^garmin\s*/i,"");paintSrc()}paintHist(m)}).catch(()=>{});
+  if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m&&m.device){DEV=String(m.device).replace(/^garmin\s*/i,"");paintSrc()}paintHist(m);ME_EMAIL={email:m&&m.email,emailUpdates:m&&m.emailUpdates};paintEmail()}).catch(()=>{});
   if(WEB&&WEB.signedIn()&&!OVER.dob&&!G.dob)setTimeout(()=>{if(!$("banner").textContent&&$("calibCard").hidden&&$("setup").hidden)banner("Add your birthday, weight, max HR and FTP in Profile so your scores are accurate. Garmin doesn't share them with apps.")},1500);
   load(false);
 }

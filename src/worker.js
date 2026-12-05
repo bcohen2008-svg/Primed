@@ -1,6 +1,6 @@
-// Primed backend — Cloudflare Worker + D1.
+// Greenlit backend — Cloudflare Worker + D1.
 // Garmin OAuth2 (PKCE) sign-in, Garmin push receiver, per-user app state, fault log, and a small "tool" API
-// that returns data in the same shape the Primed app already understands.
+// that returns data in the same shape the Greenlit app already understands.
 
 import { vapid, sendPush } from "./push.js";
 
@@ -121,7 +121,7 @@ async function garminAccess(env, user) {
 /* ------------------------------------------------------------------ Garmin backfill */
 // Asks Garmin to re-send past summaries to our push endpoint (asynchronous; data arrives over minutes).
 // Each request covers at most 90 days. Results are logged so the owner can see whether the tier allows it.
-// What Primed needs for a baseline, newest window first. Garmin allows 30 days per request and rate-limits apps,
+// What Greenlit needs for a baseline, newest window first. Garmin allows 30 days per request and rate-limits apps,
 // so requests are spaced out.
 const BACKFILL = ["sleeps", "hrv", "dailies", "activities", "respiration", "pulseOx", "activityDetails"];
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -222,7 +222,7 @@ async function garminPush(req, env, key) {
   }
   for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
   if (slept.size && ctxRef.ctx) ctxRef.ctx.waitUntil(morningPings(env, slept));
-  if (unknown) await logFault(env, null, "garmin_push", "unknown_user", `${unknown} item(s) for Garmin users not in Primed (kinds: ${Object.keys(body || {}).join(", ")})`);
+  if (unknown) await logFault(env, null, "garmin_push", "unknown_user", `${unknown} item(s) for Garmin users not in Greenlit (kinds: ${Object.keys(body || {}).join(", ")})`);
   return json({ ok: true, stored: stmts.length });
 }
 
@@ -243,7 +243,7 @@ async function pingUser(env, uid, msg, day) {
 async function morningPings(env, slept) {
   for (const [uid, day] of slept) {
     if (day < addDays(ymd(now()), -1)) continue; // an old night re-sent by Garmin: no ping
-    await pingUser(env, uid, { title: "Your Primed score is ready", body: "Open it and do the 10-second morning check to make today's call more accurate.", url: "/#today" }, day);
+    await pingUser(env, uid, { title: "Your Greenlit score is ready", body: "Open it and do the 10-second morning check to make today's call more accurate.", url: "/#today" }, day);
   }
 }
 
@@ -450,12 +450,12 @@ export default {
           const n = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(day) AS last FROM garmin_data WHERE user_id = ? AND kind = 'sleeps'").bind(user.id).first();
           const pm = (() => { try { return JSON.parse(user.perms || "null"); } catch { return null; } })();
           const bf = await env.DB.prepare("SELECT json FROM app_state WHERE user_id = ? AND key = '_backfill'").bind(user.id).first();
-          return json({ history: pm ? pm.includes("HISTORICAL_DATA_EXPORT") : null, backfill: bf ? JSON.parse(bf.json) : null, id: user.id, device: user.device, owner: !!env.OWNER_GARMIN_ID && user.garmin_user_id === env.OWNER_GARMIN_ID, nights: n?.n || 0, lastNight: n?.last || null, createdAt: user.created_at });
+          return json({ email: user.email || null, emailUpdates: !!user.email_updates, history: pm ? pm.includes("HISTORICAL_DATA_EXPORT") : null, backfill: bf ? JSON.parse(bf.json) : null, id: user.id, device: user.device, owner: !!env.OWNER_GARMIN_ID && user.garmin_user_id === env.OWNER_GARMIN_ID, nights: n?.n || 0, lastNight: n?.last || null, createdAt: user.created_at });
         }
         if (p === "/api/me" && m === "DELETE") return deleteAccount(env, user);
         if (p === "/api/backfill" && m === "POST") {
           const pm = (() => { try { return JSON.parse(user.perms || "[]"); } catch { return []; } })();
-          if (!pm.includes("HISTORICAL_DATA_EXPORT")) return err(403, "no_history_permission", "Turn on Historical Data for Primed in Garmin Connect first.");
+          if (!pm.includes("HISTORICAL_DATA_EXPORT")) return err(403, "no_history_permission", "Turn on Historical Data for Greenlit in Garmin Connect first.");
           return json(await backfill(env, user, 60));
         }
         if (p === "/api/logout" && m === "POST") {
@@ -464,6 +464,12 @@ export default {
           return json({ ok: true });
         }
         if (p === "/api/coach" && m === "POST") return coach(req, env, user);
+        if (p === "/api/me/email" && m === "POST") { // optional email: account notices, and product updates only if opted in
+          const b = await req.json().catch(() => ({})), e = String(b.email || "").trim().toLowerCase().slice(0, 200);
+          if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return err(400, "bad_email", "That email doesn't look right.");
+          await env.DB.prepare("UPDATE users SET email = ?, email_updates = ?, email_at = ? WHERE id = ?").bind(e || null, e && b.updates ? 1 : 0, now(), user.id).run();
+          return json({ ok: true, email: e || null, emailUpdates: !!(e && b.updates) });
+        }
         if (p === "/api/push/key" && m === "GET") return json({ key: (await vapid(env)).pub });
         if (p === "/api/push/subscribe" && m === "POST") {
           const b = await req.json().catch(() => ({})), s = b.subscription || {};
@@ -477,7 +483,7 @@ export default {
           await env.DB.prepare("DELETE FROM push_subs WHERE user_id = ? AND endpoint = ?").bind(user.id, String(b.endpoint || "")).run();
           return json({ ok: true });
         }
-        if (p === "/api/push/test" && m === "POST") return json(await pingUser(env, user.id, { title: "Primed", body: "Notifications are on. You'll get one each morning when your score is ready.", url: "/#today" }));
+        if (p === "/api/push/test" && m === "POST") return json(await pingUser(env, user.id, { title: "Greenlit", body: "Notifications are on. You'll get one each morning when your score is ready.", url: "/#today" }));
         if (p.startsWith("/api/tool/") && m === "POST") {
           const name = p.slice(10), args = await req.json().catch(() => ({}));
           return json(await tool(env, user, name, args || {}));
