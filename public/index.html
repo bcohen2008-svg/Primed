@@ -543,7 +543,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 </nav>
 
 <script>
-window.PRIMED_BUILD="ee1692976e";
+window.PRIMED_BUILD="32430708cd";
 // Web shim: lets the same Primed app run on its own site. Inside Claude, window.claude already exists and this does nothing.
 (function () {
   if (window.claude) return;
@@ -1801,7 +1801,7 @@ function renderCalib(n){
    <p class="small mute" style="margin:12px 0 0">Your first score arrives tomorrow morning, once your watch syncs your first night. Early scores lean on your sleep, then get more personal every night as Primed learns your normal (fully personal after 4 weeks). Garmin doesn't share past data with new apps, so it starts from tonight.</p>
    <div class="btnrow" style="margin-top:12px"><button type="button" id="calibDemo">See what it will look like</button></div>`;
   $("calibDemo").onclick=()=>startDemo();
-  $("planBody").textContent=(DATA&&DATA.planErr)||"Your planned workouts will show here.";
+  $("planBody").textContent=DATA&&DATA.planErr&&DATA.planErr!=="manual"?DATA.planErr:"After your first score, tell Primed what's planned and it will check it against your readiness.";
   if(!renderCalib.toured){renderCalib.toured=1;setTimeout(()=>tourOpen(false),600)}
 }
 function rescore(){$("calibCard").hidden=true;$("callCard").hidden=false;$("dials").hidden=false;if(!DATA)return;try{const r=engine(DATA);render(r);persist(r);paintWellCard()}catch(e){if(!(e&&e.code==="few"))logErr("engine",e);if(e&&e.calib!=null){$("rScore").textContent="–";$("rScore").classList.remove("sk");renderCalib(e.calib);return}$("rCall").textContent=e&&e.calib!=null?`Calibrating · night ${e.calib} of ${MINN}`:"Can't score yet";banner(errText(e),!(e&&e.code==="few"))}}
