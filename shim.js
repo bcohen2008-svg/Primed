@@ -1,6 +1,8 @@
 // Web shim: lets the same Greenlit app run on its own site. Inside Claude, window.claude already exists and this does nothing.
 (function () {
   if (window.claude) return;
+  // Old address (workers.dev): move to the real domain, carrying any sign-in in the link.
+  if (/\.workers\.dev$/.test(location.hostname)) { location.replace("https://getgreenlit.net" + location.pathname + location.search + location.hash); return; }
   const TK = "primed-session";
   const h = new URLSearchParams(location.hash.slice(1));
   const web = { authError: h.get("auth_error"), isNew: h.get("new") === "1" };
