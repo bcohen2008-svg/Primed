@@ -466,8 +466,9 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
     <div class="small mute" id="dMsg" style="margin-top:8px"></div>
   </div>
   <div class="card" id="watchCard"><h2>Your Garmin devices</h2><div class="small mute" style="margin-bottom:8px" id="watchTxt">Garmin tells Greenlit which device recorded each activity, but not which watch recorded your sleep. Add it so your data is labelled correctly.</div>
-    <input id="watchIn" type="text" maxlength="40" placeholder="Watch you sleep with, e.g. fenix 7X" style="width:100%;box-sizing:border-box">
-    <button type="button" id="watchSave" style="width:100%;margin-top:8px">Save</button><div class="small" id="watchMsg" style="margin-top:6px"></div></div>
+    <div id="devList" style="margin-bottom:8px"></div>
+    <input id="watchIn" type="text" maxlength="40" placeholder="Add a device, e.g. fenix 7X" style="width:100%;box-sizing:border-box">
+    <button type="button" id="watchSave" style="width:100%;margin-top:8px">Add device</button><div class="small" id="watchMsg" style="margin-top:6px"></div></div>
   <div class="card" id="emailCard" hidden><h2>Name and email</h2><div class="small mute" style="margin-bottom:8px">Optional. Used for important account messages, and for updates only if you tick the box.</div>
     <input id="emName" type="text" maxlength="40" autocomplete="given-name" placeholder="First name" style="width:100%;box-sizing:border-box;margin-bottom:8px">
     <input id="emEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" style="width:100%;box-sizing:border-box">
@@ -896,9 +897,20 @@ const dz=(v,inv)=>{const g=inv?v<0:v>0;return`<span class="${Math.abs(v)<0.25?""
 // "Garmin fenix 7X · Garmin Edge 850". Nothing is assumed: no device known → just "Garmin".
 let DEV="",DEVS=[];
 const GNAME=x=>{const m=String(x||"").replace(/^garmin\s*/i,"").trim();return m?"Garmin "+m:""};
-const SRC=()=>{if(DEMO)return"Sample data, not from a real device";const strip=x=>String(x||"").replace(/^garmin\s*/i,"").trim();
-  const L=[strip(OVER.watch),...DEVS.map(strip),strip(DEV)].filter(Boolean),u=[...new Set(L.map(x=>x.toLowerCase()))].map(k=>L.find(x=>x.toLowerCase()===k));
-  return u.length?u.map(GNAME).join(" · "):"Garmin"};
+// Same device? Garmin and the user may write one model differently ("fēnix 7X" / "Fenix 7x" / "fenix7x" / "Garmin
+// fenix 7X Sapphire Solar"). Compare without brand, accents, case and spacing; a 2+-word name that starts the other
+// (word by word) is the same model, so "fenix 7X" = "fenix 7X Pro" but "fenix 7" ≠ "fenix 7X" and "Edge" ≠ "Edge 850".
+const DTOK=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/^garmin\s*/,"").split(/[^a-z0-9]+/).filter(Boolean);
+const SAMEDEV=(a,b)=>{const A=DTOK(a),B=DTOK(b);if(!A.length||!B.length)return false;if(A.join("")===B.join(""))return true;
+  const[s,l]=A.length<=B.length?[A,B]:[B,A];return s.length>=2&&s.every((t,i)=>t===l[i])};
+const MYDEVS=()=>{if(Array.isArray(OVER.watches))return OVER.watches;return OVER.watch?[OVER.watch]:[]}; // older saves had one "watch"
+// One entry per real device. Garmin's own spelling wins over what the user typed; user-added devices keep their place.
+function ALLDEVS(){const out=[];
+  const add=(n,from)=>{n=String(n||"").replace(/^garmin\s*/i,"").trim();if(!n)return;const i=out.findIndex(d=>SAMEDEV(d.n,n));
+    if(i<0)out.push({n,mine:from==="me",seen:from==="garmin"});
+    else{const d=out[i];if(from==="garmin"){if(!d.seen)d.n=n;d.seen=true}else if(from==="me")d.mine=true}};
+  MYDEVS().forEach(n=>add(n,"me"));DEVS.forEach(n=>add(n,"garmin"));add(DEV,"garmin");return out}
+const SRC=()=>{if(DEMO)return"Sample data, not from a real device";const u=ALLDEVS();return u.length?u.map(d=>GNAME(d.n)).join(" · "):"Garmin"};
 function paintSrc(){document.querySelectorAll(".gsrc").forEach(e=>e.textContent=SRC())}
 function render(r){
   R=r;const B=BANDS[r.band],tg=r.noInt?BANDS[0].t:B.t;
@@ -1574,10 +1586,17 @@ $("napAdd").addEventListener("click",()=>{const m=Math.round(+$("napMins").value
   (NAPS[day]=NAPS[day]||[]).push({s:st,m});NAPS[day].sort((a,b)=>hhmm(a.s)-hhmm(b.s));
   msg.style.color="var(--sl)";msg.textContent=`Added: ${H(m/60)}${day===today?" counts toward today's sleep and tonight's need.":" counts toward last night's need."}`;$("napMins").value="";napsChanged()});
 $("napList").addEventListener("click",e=>{const b=e.target.closest("button[data-nd]");if(!b)return;const a=NAPS[b.dataset.nd]||[];a.splice(+b.dataset.ni,1);$("napMsg").textContent="";napsChanged()});
-function paintWatch(){const t=$("watchTxt");if(!t)return;$("watchIn").value=OVER.watch||"";
-  t.textContent=(DEVS.length?"Activities recorded on: "+DEVS.map(GNAME).join(", ")+". ":"")+"Garmin doesn't say which watch recorded your sleep, so add it here to label your data correctly."}
-$("watchSave").addEventListener("click",()=>{const v=$("watchIn").value.trim().replace(/^garmin\s*/i,"").slice(0,40);if(v)OVER.watch=v;else delete OVER.watch;
-  if(!DEMO)saveProfile();paintSrc();paintWatch();$("watchMsg").style.color="var(--sl)";$("watchMsg").textContent="Saved: "+SRC()});
+function paintWatch(){const t=$("watchTxt");if(!t)return;const L=ALLDEVS();
+  t.textContent="Garmin tells Greenlit which device recorded each activity, but not which watch recorded your sleep. If your sleep watch isn't listed, add it. Add as many devices as you use.";
+  $("devList").innerHTML=L.length?L.map(d=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)"><span style="flex:1">${esc(GNAME(d.n))} <span class="small mute">${d.seen?"· from your activities":"· added by you"}</span></span>${d.mine?`<button type="button" data-rmdev="${esc(d.n)}" style="min-height:30px;font-size:13px">Remove</button>`:""}</div>`).join(""):`<div class="small mute">No devices yet. They appear here after your first synced activity, or add one below.</div>`}
+function saveDevs(list){if(list.length)OVER.watches=list;else delete OVER.watches;delete OVER.watch;if(!DEMO)saveProfile();paintSrc();paintWatch()}
+$("watchSave").addEventListener("click",()=>{const m=$("watchMsg"),v=$("watchIn").value.trim().replace(/^garmin\s*/i,"").slice(0,40);
+  if(!v){m.style.color="var(--mute)";m.textContent="Type a device name first.";return}
+  const dup=ALLDEVS().find(d=>SAMEDEV(d.n,v));
+  if(dup){m.style.color="var(--mute)";m.textContent=`Already listed as ${GNAME(dup.n)}.`;$("watchIn").value="";return}
+  saveDevs([...MYDEVS(),v]);$("watchIn").value="";m.style.color="var(--sl)";m.textContent="Added: "+GNAME(v)});
+$("devList").addEventListener("click",e=>{const b=e.target.closest("button[data-rmdev]");if(!b)return;const n=b.dataset.rmdev;
+  saveDevs(MYDEVS().filter(x=>!SAMEDEV(x,n)));$("watchMsg").style.color="var(--mute)";$("watchMsg").textContent="Removed. Devices Garmin reports from your activities stay listed."});
 // Optional email (web version).
 var ME_EMAIL=null;
 function paintEmail(){const c=$("emailCard");if(!c)return;c.hidden=!(WEB&&!DEMO&&WEB.signedIn());if(c.hidden||!ME_EMAIL)return;$("emEmail").value=ME_EMAIL.email||"";$("emName").value=ME_EMAIL.name||"";$("emUpd").checked=!!ME_EMAIL.emailUpdates}
