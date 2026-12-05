@@ -471,6 +471,9 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <div class="btnrow"><button type="button" class="danger" id="delYes">Yes, delete everything</button><button type="button" id="delNo">Cancel</button></div></div>
     <div class="small mute" id="dMsg" style="margin-top:8px"></div>
   </div>
+  <div class="card" id="watchCard"><h2>Your Garmin devices</h2><div class="small mute" style="margin-bottom:8px" id="watchTxt">Garmin tells Greenlit which device recorded each activity, but not which watch recorded your sleep. Add it so your data is labelled correctly.</div>
+    <input id="watchIn" type="text" maxlength="40" placeholder="Watch you sleep with, e.g. fenix 7X" style="width:100%;box-sizing:border-box">
+    <button type="button" id="watchSave" style="width:100%;margin-top:8px">Save</button><div class="small" id="watchMsg" style="margin-top:6px"></div></div>
   <div class="card" id="emailCard" hidden><h2>Email</h2><div class="small mute" style="margin-bottom:8px">Optional. Used for important account messages, and for updates only if you tick the box.</div>
     <input id="emEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" style="width:100%;box-sizing:border-box">
     <label class="small" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="emUpd" style="width:auto;min-height:0;margin-top:3px"> Email me Greenlit updates and new features</label>
@@ -555,7 +558,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 </nav>
 
 <script>
-window.PRIMED_BUILD="df01044a94";
+window.PRIMED_BUILD="3334914b69";
 // Web shim: lets the same Greenlit app run on its own site. Inside Claude, window.claude already exists and this does nothing.
 (function () {
   if (window.claude) return;
@@ -1018,7 +1021,12 @@ const mcard=([l,v,dd])=>`<div class="m"${LK[l]?` data-i="${LK[l]}" role="button"
 const dz=(v,inv)=>{const g=inv?v<0:v>0;return`<span class="${Math.abs(v)<0.25?"":g?"up":"dn"}">${v>0?"+":""}${v.toFixed(1)}</span>`};
 
 /* ---------- render ---------- */
-const SRC=()=>DEMO?"Sample data, not from a real device":"Garmin"+(DEV?" "+DEV:"");let DEV="";
+// Garmin attribution. Garmin names the device on activities only, so: the watch you sleep with (set in Profile)
+// plus every device your activities came from, e.g. "Garmin fenix 7X · Edge 850". Unknown → just "Garmin".
+let DEV="",DEVS=[];
+const SRC=()=>{if(DEMO)return"Sample data, not from a real device";const strip=x=>String(x||"").replace(/^garmin\s*/i,"").trim();
+  const L=[strip(OVER.watch),...DEVS.map(strip),strip(DEV)].filter(Boolean),u=[...new Set(L.map(x=>x.toLowerCase()))].map(k=>L.find(x=>x.toLowerCase()===k));
+  return"Garmin"+(u.length?" "+u.join(" · "):"")};
 function paintSrc(){document.querySelectorAll(".gsrc").forEach(e=>e.textContent=SRC())}
 function render(r){
   R=r;const B=BANDS[r.band],tg=r.noInt?BANDS[0].t:B.t;
@@ -1272,7 +1280,7 @@ function garminTags(){const box=$("gTag");if(!box)return;if(WEB){box.hidden=true
 document.addEventListener("click",e=>{if(e.target&&e.target.id==="resetG"){GKEYS.forEach(k=>delete OVER[k]);recomputeP();paintProfile();rescore();saveProfile()}});
 function applyP(){const a=ageFromDob(P.dob);if(a!=null)P.age=a;if(OVER.gSleep==null)P.gSleep=Math.round(sleepBase()*4)/4;P.sleepMode=+P.sleepMode||.85;setBands()}
 const paceShow=()=>{const s=paceSec();if(!s)return"";const t=IMP()?s*1.609344:s;return`${Math.floor(t/60)}:${String(Math.round(t%60)).padStart(2,"0")}`};
-function paintProfile(){sportFields();
+function paintProfile(){sportFields();try{paintWatch()}catch(_){}
   applyP();garminTags();
   document.querySelectorAll("#sportSeg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.s===P.sport)));
   $("lKg").textContent=IMP()?"Weight (lb)":"Weight (kg)";$("lCm").textContent=IMP()?"Height (in)":"Height (cm)";$("lPace").textContent=`Threshold pace (min:sec per ${IMP()?"mile":"km"})`;
@@ -1694,6 +1702,10 @@ $("napAdd").addEventListener("click",()=>{const m=Math.round(+$("napMins").value
   (NAPS[day]=NAPS[day]||[]).push({s:st,m});NAPS[day].sort((a,b)=>hhmm(a.s)-hhmm(b.s));
   msg.style.color="var(--sl)";msg.textContent=`Added: ${H(m/60)}${day===today?" counts toward today's sleep and tonight's need.":" counts toward last night's need."}`;$("napMins").value="";napsChanged()});
 $("napList").addEventListener("click",e=>{const b=e.target.closest("button[data-nd]");if(!b)return;const a=NAPS[b.dataset.nd]||[];a.splice(+b.dataset.ni,1);$("napMsg").textContent="";napsChanged()});
+function paintWatch(){const t=$("watchTxt");if(!t)return;$("watchIn").value=OVER.watch||"";
+  t.textContent=(DEVS.length?"Activities recorded on: "+DEVS.join(", ")+". ":"")+"Garmin doesn't say which watch recorded your sleep, so add it here to label your data correctly."}
+$("watchSave").addEventListener("click",()=>{const v=$("watchIn").value.trim().replace(/^garmin\s*/i,"").slice(0,40);if(v)OVER.watch=v;else delete OVER.watch;
+  if(!DEMO)saveProfile();paintSrc();paintWatch();$("watchMsg").style.color="var(--sl)";$("watchMsg").textContent="Saved: "+SRC()});
 // Optional email (web version).
 var ME_EMAIL=null;
 function paintEmail(){const c=$("emailCard");if(!c)return;c.hidden=!(WEB&&!DEMO&&WEB.signedIn());if(c.hidden||!ME_EMAIL)return;$("emEmail").value=ME_EMAIL.email||"";$("emUpd").checked=!!ME_EMAIL.emailUpdates}
@@ -1919,7 +1931,7 @@ async function boot(){
     if(!Object.keys(LOGS).length)LOGS=LS.get("logs")||{};
   }else{LOGS=LS.get("logs")||{};WH=LS.get("wellhist")||{};NAPS=LS.get("naps")||{};MANPLAN=LS.get("manplan")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
   if(WEB){setTimeout(paintInstall,800);setTimeout(paintPush,900)}
-  if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m&&m.device){DEV=String(m.device).replace(/^garmin\s*/i,"");paintSrc()}paintHist(m);ME_EMAIL={email:m&&m.email,emailUpdates:m&&m.emailUpdates};paintEmail()}).catch(()=>{});
+  if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m){DEVS=Array.isArray(m.devices)?m.devices:[];if(m.device)DEV=String(m.device);paintSrc();paintWatch()}paintHist(m);ME_EMAIL={email:m&&m.email,emailUpdates:m&&m.emailUpdates};paintEmail()}).catch(()=>{});
   if(WEB&&WEB.signedIn()&&!OVER.dob&&!G.dob)setTimeout(()=>{if(!$("banner").textContent&&$("calibCard").hidden&&$("setup").hidden)banner("Add your birthday, weight, max HR and FTP in Profile so your scores are accurate. Garmin doesn't share them with apps.")},1500);
   load(false);
 }

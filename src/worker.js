@@ -450,7 +450,9 @@ export default {
           const n = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(day) AS last FROM garmin_data WHERE user_id = ? AND kind = 'sleeps'").bind(user.id).first();
           const pm = (() => { try { return JSON.parse(user.perms || "null"); } catch { return null; } })();
           const bf = await env.DB.prepare("SELECT json FROM app_state WHERE user_id = ? AND key = '_backfill'").bind(user.id).first();
-          return json({ email: user.email || null, emailUpdates: !!user.email_updates, history: pm ? pm.includes("HISTORICAL_DATA_EXPORT") : null, backfill: bf ? JSON.parse(bf.json) : null, id: user.id, device: user.device, owner: !!env.OWNER_GARMIN_ID && user.garmin_user_id === env.OWNER_GARMIN_ID, nights: n?.n || 0, lastNight: n?.last || null, createdAt: user.created_at });
+          // Garmin names the device only on activities (not on sleep/daily summaries), so list the activity devices.
+          const dv = ((await env.DB.prepare("SELECT DISTINCT json_extract(json, '$.deviceName') AS d FROM garmin_data WHERE user_id = ? AND kind = 'activities' AND json_extract(json, '$.deviceName') IS NOT NULL").bind(user.id).all()).results || []).map((r) => r.d).filter(Boolean);
+          return json({ devices: dv, email: user.email || null, emailUpdates: !!user.email_updates, history: pm ? pm.includes("HISTORICAL_DATA_EXPORT") : null, backfill: bf ? JSON.parse(bf.json) : null, id: user.id, device: user.device, owner: !!env.OWNER_GARMIN_ID && user.garmin_user_id === env.OWNER_GARMIN_ID, nights: n?.n || 0, lastNight: n?.last || null, createdAt: user.created_at });
         }
         if (p === "/api/me" && m === "DELETE") return deleteAccount(env, user);
         if (p === "/api/backfill" && m === "POST") {
