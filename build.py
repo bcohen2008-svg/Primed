@@ -11,7 +11,7 @@ pathlib.Path("public/version.json").write_text(json.dumps({"build": BUILD}))
 HEAD = """<head>
 <link rel="icon" href="/icon-192.png?v=4">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#0a0f1c">
+<meta name="theme-color" content="#0b0d11">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">

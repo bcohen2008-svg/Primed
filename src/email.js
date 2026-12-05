@@ -12,12 +12,12 @@ export async function unsubUrl(env, uid) { return `${SITE}/api/unsubscribe?u=${e
 export async function checkUnsub(env, uid, t) { return !!uid && !!t && t === (await sig(env, uid)); }
 
 function layout(title, bodyHtml, unsub) {
-  return `<!doctype html><html><body style="margin:0;background:#0a0f1c;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#e8edf5">
+  return `<!doctype html><html><body style="margin:0;background:#0b0d11;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#e8edf5">
 <div style="max-width:560px;margin:0 auto;padding:28px 22px">
 <div style="font:800 22px/1 Helvetica,Arial,sans-serif;letter-spacing:.5px;color:#2ee696;margin-bottom:22px">GREENLIT</div>
 <h1 style="font-size:22px;margin:0 0 14px;color:#fff">${esc(title)}</h1>
 <div style="font-size:15px;line-height:1.6;color:#c9d2dc">${bodyHtml}</div>
-<p style="margin:26px 0 0"><a href="${SITE}" style="display:inline-block;background:#16c47f;color:#0a0f1c;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:10px">Open Greenlit</a></p>
+<p style="margin:26px 0 0"><a href="${SITE}" style="display:inline-block;background:#3ddc97;color:#0b0d11;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:10px">Open Greenlit</a></p>
 <p style="font-size:12px;color:#7d8794;margin-top:30px;line-height:1.5">Greenlit · Israel · <a href="mailto:support@getgreenlit.net" style="color:#7d8794">support@getgreenlit.net</a><br>
 Greenlit is a training tool, not medical advice. Garmin is a trademark of Garmin Ltd.; Greenlit is not affiliated with Garmin.<br>
 ${unsub ? `<a href="${unsub}" style="color:#7d8794">Unsubscribe from updates</a> · ` : ""}<a href="${SITE}/privacy.html" style="color:#7d8794">Privacy</a></p>

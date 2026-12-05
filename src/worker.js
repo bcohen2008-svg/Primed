@@ -436,7 +436,7 @@ export default {
         if (ok) await env.DB.prepare("UPDATE users SET email_updates = 0 WHERE id = ?").bind(uid).run();
         const msg = ok ? "You're unsubscribed from Greenlit updates. You'll still get rare, important account messages." : "This unsubscribe link isn't valid. Email support@getgreenlit.net and we'll sort it out.";
         if (m === "POST") return json({ ok });
-        return new Response(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Greenlit</title><body style="font-family:-apple-system,Helvetica,Arial,sans-serif;background:#0a0f1c;color:#e8edf5;padding:40px 22px;max-width:520px;margin:auto"><h2 style="color:#2ee696">Greenlit</h2><p>${msg}</p><p><a style="color:#2ee696" href="/">Open Greenlit</a></p></body>`, { headers: { "content-type": "text/html; charset=utf-8" } });
+        return new Response(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Greenlit</title><body style="font-family:-apple-system,Helvetica,Arial,sans-serif;background:#0b0d11;color:#e8edf5;padding:40px 22px;max-width:520px;margin:auto"><h2 style="color:#2ee696">Greenlit</h2><p>${msg}</p><p><a style="color:#2ee696" href="/">Open Greenlit</a></p></body>`, { headers: { "content-type": "text/html; charset=utf-8" } });
       }
       if (p === "/api/admin/broadcast" && m === "POST") { // owner sends an email: {subject,title,html,text,audience:"updates"|"all",test:"you@x"}
         if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
