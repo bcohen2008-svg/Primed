@@ -892,11 +892,13 @@ const dz=(v,inv)=>{const g=inv?v<0:v>0;return`<span class="${Math.abs(v)<0.25?""
 
 /* ---------- render ---------- */
 // Garmin attribution. Garmin names the device on activities only, so: the watch you sleep with (set in Profile)
-// plus every device your activities came from, e.g. "Garmin fenix 7X · Edge 850". Unknown → just "Garmin".
+// plus every device your activities came from, each written "Garmin <model>" (Garmin brand rule), e.g.
+// "Garmin fenix 7X · Garmin Edge 850". Nothing is assumed: no device known → just "Garmin".
 let DEV="",DEVS=[];
+const GNAME=x=>{const m=String(x||"").replace(/^garmin\s*/i,"").trim();return m?"Garmin "+m:""};
 const SRC=()=>{if(DEMO)return"Sample data, not from a real device";const strip=x=>String(x||"").replace(/^garmin\s*/i,"").trim();
   const L=[strip(OVER.watch),...DEVS.map(strip),strip(DEV)].filter(Boolean),u=[...new Set(L.map(x=>x.toLowerCase()))].map(k=>L.find(x=>x.toLowerCase()===k));
-  return"Garmin"+(u.length?" "+u.join(" · "):"")};
+  return u.length?u.map(GNAME).join(" · "):"Garmin"};
 function paintSrc(){document.querySelectorAll(".gsrc").forEach(e=>e.textContent=SRC())}
 function render(r){
   R=r;const B=BANDS[r.band],tg=r.noInt?BANDS[0].t:B.t;
@@ -1034,7 +1036,7 @@ function renderStrain(r){
   const ta=r.acts.filter(a=>a.day===today).sort((a,b)=>a.st-b.st),zc=["#5d6b7c","#ff7a45","#16c47f","#f5c400","#ff4d4f"];
   $("acts").innerHTML=ta.length?ta.map(a=>{const z=(DATA.zones||{})[a.id],tz=z?z.reduce((s,x)=>s+(+x.secsInZone||0),0):0;
     const pace=a.src==="pace"&&a.sp?(()=>{const s=(IMP()?1609.344:1000)/a.sp;return` · ${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,"0")}/${IMP()?"mi":"km"}`})():"";
-    return`<div class="act"><div class="t"><b>${esc(a.name||a.type)}</b><span class="num" style="font-size:26px;color:var(--st)">${Math.round(a.strain)}</span></div><div class="small mute">${clock(a.st.getHours()*60+a.st.getMinutes())} · ${hm(a.min*60)}${a.src==="power"?` · ${Math.round(a.np)} W weighted`:a.avg_hr_bpm?` · ${Math.round(a.avg_hr_bpm)} bpm`:""}${pace}${a.kcal?` · ${Math.round(a.kcal)} kcal`:""} · from ${a.src} · ${esc(DEMO?"sample":a.device?(/^garmin/i.test(a.device)?a.device:"Garmin "+a.device):"Garmin")}</div>${tz?`<div class="zones">${z.map((x,i)=>`<span style="width:${(+x.secsInZone||0)/tz*100}%;background:${zc[i]||"#888"}"></span>`).join("")}</div><div class="small mute" style="margin-top:4px">${z.map(x=>`Z${x.zoneNumber} ${hm(+x.secsInZone||0)}`).join(" · ")}</div>`:""}</div>`}).join(""):`<div class="small mute">No activities yet today.</div>`;
+    return`<div class="act"><div class="t"><b>${esc(a.name||a.type)}</b><span class="num" style="font-size:26px;color:var(--st)">${Math.round(a.strain)}</span></div><div class="small mute">${clock(a.st.getHours()*60+a.st.getMinutes())} · ${hm(a.min*60)}${a.src==="power"?` · ${Math.round(a.np)} W weighted`:a.avg_hr_bpm?` · ${Math.round(a.avg_hr_bpm)} bpm`:""}${pace}${a.kcal?` · ${Math.round(a.kcal)} kcal`:""} · from ${a.src} · ${esc(DEMO?"sample":a.device?GNAME(a.device):"Garmin")}</div>${tz?`<div class="zones">${z.map((x,i)=>`<span style="width:${(+x.secsInZone||0)/tz*100}%;background:${zc[i]||"#888"}"></span>`).join("")}</div><div class="small mute" style="margin-top:4px">${z.map(x=>`Z${x.zoneNumber} ${hm(+x.secsInZone||0)}`).join(" · ")}</div>`:""}</div>`}).join(""):`<div class="small mute">No activities yet today.</div>`;
   const C=r.cal;$("calNote").innerHTML=`<div class="num" style="font-size:40px;line-height:1">${(Math.round((C.base+C.exK)/10)*10).toLocaleString()}<span class="small mute" style="font-family:Barlow"> kcal</span></div><div class="small" style="margin-top:6px">~${(Math.round(C.base/10)*10).toLocaleString()} daily life + ${Math.round(C.exK)} training so far</div><div class="small mute" style="margin-top:6px">Own estimate. Garmin says ${Math.round(C.gK)} kcal for today's workouts. A guide, not an exact count.</div>`;
   $("strainBars").innerHTML=r.days.slice(-7).map(x=>{const isT=x.date===today;
     return`<div class="bar"><span>${isT?"Today":dayName(x.date)}</span><div class="track">${isT?`<div class="tgt" style="left:${tg[0]}%;width:${tg[1]-tg[0]}%"></div>`:""}<div class="fill" style="width:${Math.min(100,x.strain)}%"></div></div><span class="num" style="text-align:right">${Math.round(x.strain)}</span></div>`}).join("");
@@ -1573,7 +1575,7 @@ $("napAdd").addEventListener("click",()=>{const m=Math.round(+$("napMins").value
   msg.style.color="var(--sl)";msg.textContent=`Added: ${H(m/60)}${day===today?" counts toward today's sleep and tonight's need.":" counts toward last night's need."}`;$("napMins").value="";napsChanged()});
 $("napList").addEventListener("click",e=>{const b=e.target.closest("button[data-nd]");if(!b)return;const a=NAPS[b.dataset.nd]||[];a.splice(+b.dataset.ni,1);$("napMsg").textContent="";napsChanged()});
 function paintWatch(){const t=$("watchTxt");if(!t)return;$("watchIn").value=OVER.watch||"";
-  t.textContent=(DEVS.length?"Activities recorded on: "+DEVS.join(", ")+". ":"")+"Garmin doesn't say which watch recorded your sleep, so add it here to label your data correctly."}
+  t.textContent=(DEVS.length?"Activities recorded on: "+DEVS.map(GNAME).join(", ")+". ":"")+"Garmin doesn't say which watch recorded your sleep, so add it here to label your data correctly."}
 $("watchSave").addEventListener("click",()=>{const v=$("watchIn").value.trim().replace(/^garmin\s*/i,"").slice(0,40);if(v)OVER.watch=v;else delete OVER.watch;
   if(!DEMO)saveProfile();paintSrc();paintWatch();$("watchMsg").style.color="var(--sl)";$("watchMsg").textContent="Saved: "+SRC()});
 // Optional email (web version).
