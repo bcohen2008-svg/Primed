@@ -99,8 +99,9 @@ async function authCallback(req, env) {
     // Home-screen apps on iPhone keep separate storage from the browser that finished the Garmin sign-in.
     // The app left a one-time "link" id; it claims this session with it when it comes back to the front.
     if (st.link) await env.DB.prepare("INSERT OR REPLACE INTO link_sessions (link, session, created_at) VALUES (?,?,?)").bind(st.link, session, now()).run();
-    // Note: Garmin's Starter tier refuses backfill ("required HISTORICAL_DATA_EXPORT"), so we don't request it
-    // automatically. /api/admin/backfill stays for when the account is upgraded.
+    // History: Garmin only allows backfill if the user switched on "Historical Data" when connecting (permission
+    // HISTORICAL_DATA_EXPORT). Garmin tells us the permissions in a userPermissionsChange push right after this,
+    // and that push starts the backfill (see garminPush).
     return Response.redirect(`${u.origin}/#session=${session}${user ? "" : "&new=1"}`, 302);
   } catch (e) {
     await logFault(env, null, "server", e.code || "oauth", String(e.message || e));
@@ -120,27 +121,44 @@ async function garminAccess(env, user) {
 /* ------------------------------------------------------------------ Garmin backfill */
 // Asks Garmin to re-send past summaries to our push endpoint (asynchronous; data arrives over minutes).
 // Each request covers at most 90 days. Results are logged so the owner can see whether the tier allows it.
-const BACKFILL = ["sleeps", "dailies", "hrv", "activities", "activityDetails", "stressDetails", "pulseOx", "respiration", "userMetrics"];
+// What Primed needs for a baseline, newest window first. Garmin allows 30 days per request and rate-limits apps,
+// so requests are spaced out.
+const BACKFILL = ["sleeps", "hrv", "dailies", "activities", "respiration", "pulseOx", "activityDetails"];
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 async function backfill(env, user, days = 60) {
   const tok = await garminAccess(env, user);
   if (!tok) return { ok: false, error: "no token" };
   const end = Math.floor(now() / 1000), out = {};
   for (const type of BACKFILL) {
-    let start = end - days * 86400, codes = [];
-    while (start < end) {
-      const stop = Math.min(end, start + 89 * 86400);
+    let stop = end, codes = [];
+    while (stop > end - days * 86400) {
+      const start = Math.max(end - days * 86400, stop - 30 * 86400);
       try {
         const r = await fetch(`${GARMIN_API}/wellness-api/rest/backfill/${type}?summaryStartTimeInSeconds=${start}&summaryEndTimeInSeconds=${stop}`, { headers: { authorization: `Bearer ${tok}` } });
         codes.push(r.status);
         if (r.status >= 400 && r.status !== 409) await logFault(env, user.id, "backfill", `backfill_${r.status}`, `${type}: ${(await r.text()).slice(0, 200)}`);
+        if (r.status === 403 || r.status === 412) { out[type] = String(r.status); await recordBackfill(env, user, days, { denied: r.status }); return { ok: false, denied: true }; }
       } catch (e) { codes.push("err"); }
-      start = stop;
+      stop = start; await pause(1200);
     }
     out[type] = codes.join(",");
   }
-  await env.DB.prepare("INSERT INTO app_state (user_id, key, json, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, key) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at")
-    .bind(user.id, "_backfill", JSON.stringify({ at: now(), days, result: out }), now()).run();
+  await recordBackfill(env, user, days, out);
   return { ok: true, result: out };
+}
+async function recordBackfill(env, user, days, result) {
+  await env.DB.prepare("INSERT INTO app_state (user_id, key, json, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, key) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at")
+    .bind(user.id, "_backfill", JSON.stringify({ at: now(), days, result }), now()).run();
+}
+// Called when Garmin reports the user's permissions. Backfills once per connection when history is allowed.
+async function maybeBackfill(env, uid, perms) {
+  await env.DB.prepare("UPDATE users SET perms = ? WHERE id = ?").bind(JSON.stringify(perms || []), uid).run();
+  if (!(perms || []).includes("HISTORICAL_DATA_EXPORT")) return;
+  const last = await env.DB.prepare("SELECT json FROM app_state WHERE user_id = ? AND key = '_backfill'").bind(uid).first();
+  const prev = last ? JSON.parse(last.json) : null;
+  if (prev && prev.result && !prev.result.denied && now() - prev.at < 6 * 3600e3) return; // already done for this connection
+  const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(uid).first();
+  if (user) await backfill(env, user, 60).catch((e) => logFault(env, uid, "backfill", "backfill_error", String(e.message || e)));
 }
 
 /* ------------------------------------------------------------------ Garmin push */
@@ -185,6 +203,7 @@ async function garminPush(req, env, key) {
       const uid = it && it.userId != null ? await ourId(it.userId) : null;
       if (!uid) { if (kind !== "deregistrations") unknown++; continue; }
       if (kind === "deregistrations") { stmts.push(...deleteUserStmts(env, uid)); continue; }
+      if (kind === "userPermissionsChange" && ctxRef.ctx) ctxRef.ctx.waitUntil(maybeBackfill(env, uid, it.permissions));
       let stored = it;
       if (kind === "activityDetails") {
         // Keep the summary and the computed power numbers, not thousands of raw samples.
@@ -195,6 +214,8 @@ async function garminPush(req, env, key) {
       const dev = it.deviceName || it.summary?.deviceName;
       if (kind === "sleeps" && it.calendarDate && (it.durationInSeconds || 0) >= 3 * 3600) slept.set(uid, it.calendarDate);
       if (dev) stmts.push(env.DB.prepare("UPDATE users SET device = ? WHERE id = ?").bind(String(dev).slice(0, 60), uid));
+      // Real Garmin data replaces anything imported by hand for the same day (avoids counting a night or ride twice).
+      if (["sleeps", "hrv", "dailies", "activities"].includes(kind) && itemDay(it)) stmts.push(env.DB.prepare("DELETE FROM garmin_data WHERE user_id = ? AND kind = ? AND day = ? AND json_extract(json, '$.imported') = 1").bind(uid, kind, itemDay(it)));
       stmts.push(env.DB.prepare("INSERT INTO garmin_data (user_id, kind, item_id, day, json, received_at) VALUES (?,?,?,?,?,?) ON CONFLICT(user_id, kind, item_id) DO UPDATE SET day=excluded.day, json=excluded.json, received_at=excluded.received_at")
         .bind(uid, kind, itemId(kind, it.summary ? { ...it.summary, activityId: it.activityId } : it), itemDay(it), JSON.stringify(stored), now()));
     }
@@ -427,10 +448,16 @@ export default {
         if (!user) return err(401, "unauthorized", "Sign in with Garmin first.");
         if (p === "/api/me" && m === "GET") {
           const n = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(day) AS last FROM garmin_data WHERE user_id = ? AND kind = 'sleeps'").bind(user.id).first();
-          return json({ id: user.id, device: user.device, owner: !!env.OWNER_GARMIN_ID && user.garmin_user_id === env.OWNER_GARMIN_ID, nights: n?.n || 0, lastNight: n?.last || null, createdAt: user.created_at });
+          const pm = (() => { try { return JSON.parse(user.perms || "null"); } catch { return null; } })();
+          const bf = await env.DB.prepare("SELECT json FROM app_state WHERE user_id = ? AND key = '_backfill'").bind(user.id).first();
+          return json({ history: pm ? pm.includes("HISTORICAL_DATA_EXPORT") : null, backfill: bf ? JSON.parse(bf.json) : null, id: user.id, device: user.device, owner: !!env.OWNER_GARMIN_ID && user.garmin_user_id === env.OWNER_GARMIN_ID, nights: n?.n || 0, lastNight: n?.last || null, createdAt: user.created_at });
         }
         if (p === "/api/me" && m === "DELETE") return deleteAccount(env, user);
-        if (p === "/api/backfill" && m === "POST") return json(await backfill(env, user, 60));
+        if (p === "/api/backfill" && m === "POST") {
+          const pm = (() => { try { return JSON.parse(user.perms || "[]"); } catch { return []; } })();
+          if (!pm.includes("HISTORICAL_DATA_EXPORT")) return err(403, "no_history_permission", "Turn on Historical Data for Primed in Garmin Connect first.");
+          return json(await backfill(env, user, 60));
+        }
         if (p === "/api/logout" && m === "POST") {
           const tok = (req.headers.get("authorization") || "").slice(7);
           await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256(tok)).run();

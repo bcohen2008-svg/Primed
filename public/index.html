@@ -100,6 +100,7 @@ button{cursor:pointer}
       <p>Primed reads your sleep, HRV, resting heart rate and training, then tells you whether to go hard, ride steady or rest, and checks today's planned workout against it.</p>
       <div class="cta"><a class="go" href="#today" id="ctaOpen">Open my dashboard</a><button class="ghost" type="button" id="ctaDemo">Try the demo</button></div>
       <p class="small mute" style="margin-top:14px">For cyclists and runners · Works with your Garmin data</p>
+      <p class="small" id="histTip" hidden style="margin-top:8px;color:var(--sl)">Tip: when Garmin asks what to share, switch on <b>Historical Data</b>. Primed then loads your past weeks and gives you a personal score from day one.</p>
     </div>
     <div class="phone" aria-hidden="true"><div class="dials" id="phoneDials"></div><div class="callm"><span class="small mute">Today's call</span><div><span class="num" style="font-size:44px;color:var(--g)">84</span> <span style="font:700 22px 'Barlow Condensed'">Go hard</span></div><div class="small mute">Threshold 3×12 → Good to go</div></div></div>
   </div>
@@ -201,6 +202,9 @@ button{cursor:pointer}
 </style>
 <section data-view="today">
   <div class="card" id="installCard" hidden style="border-color:var(--st)"><div style="display:flex;gap:12px;align-items:flex-start"><img src="/icon-192.png" alt="" width="44" height="44" style="border-radius:11px;flex:none"><div style="flex:1;min-width:0"><b>Put Primed on your Home Screen</b><div class="small mute" id="installHow" style="margin-top:2px"></div></div><button type="button" id="installX" aria-label="Dismiss" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div><button type="button" class="primary" id="installBtn" hidden style="margin-top:10px">Install Primed</button></div>
+  <div class="card" id="histCard" hidden style="border-color:var(--sl)"><div style="display:flex;gap:12px;align-items:flex-start"><div style="font-size:28px;line-height:1">📈</div><div style="flex:1;min-width:0"><b>Load your past weeks from Garmin</b><div class="small mute" style="margin-top:2px">Primed can pull up to 60 days of your sleep, HRV and training, so your scores are personal now instead of after 4 weeks. Garmin only allows it if you switch it on:</div>
+    <ol class="small" style="margin:8px 0 0 18px;padding:0;line-height:1.6"><li>Open the <b>Garmin Connect</b> app</li><li>Tap <b>More</b> (☰) → <b>Settings</b> → <b>Connected Apps</b></li><li>Tap <b>Primed</b> and switch on <b>Historical Data</b></li></ol></div><button type="button" id="histX" aria-label="Dismiss" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div>
+    <button type="button" class="primary" id="histBtn" style="margin-top:10px">I switched it on</button><div class="small" id="histMsg" style="margin-top:6px"></div></div>
   <div class="card" id="pushCard" hidden style="border-color:var(--sl)"><div style="display:flex;gap:12px;align-items:flex-start"><div style="font-size:28px;line-height:1">🔔</div><div style="flex:1;min-width:0"><b>Get a ping when your score is ready</b><div class="small mute" style="margin-top:2px">One notification each morning, right after your watch syncs last night's sleep.</div></div><button type="button" id="pushX" aria-label="Dismiss" style="min-height:32px;width:auto;padding:0 10px;border:none;background:none;color:var(--mute)">✕</button></div><button type="button" class="primary" id="pushBtn" style="margin-top:10px">Turn on</button><div class="small" id="pushMsg" style="margin-top:6px"></div></div>
   <div class="card" id="calibCard" hidden></div>
   <div class="card call" id="callCard" data-i="readiness">
@@ -543,7 +547,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 </nav>
 
 <script>
-window.PRIMED_BUILD="e165231177";
+window.PRIMED_BUILD="bf6dcb9008";
 // Web shim: lets the same Primed app run on its own site. Inside Claude, window.claude already exists and this does nothing.
 (function () {
   if (window.claude) return;
@@ -1640,6 +1644,14 @@ async function pushTurnOn(msgEl){msgEl.style.color="var(--mute)";msgEl.textConte
   catch(e){msgEl.style.color="var(--bad,#ff6b6b)";msgEl.textContent=(e&&e.message)||"Couldn't turn on notifications.";if(!(e&&["blocked","unsupported"].includes(e.code)))logErr("push_on",e)}
   paintPush()}
 $("pushBtn").addEventListener("click",()=>pushTurnOn($("pushMsg")));
+// History: shown when Garmin says the user hasn't allowed Historical Data and Primed doesn't have 4 weeks yet.
+function paintHist(m){const c=$("histCard");if(!c)return;const bf=m&&m.backfill,done=bf&&bf.result&&!bf.result.denied;
+  c.hidden=!(WEB&&!DEMO&&m&&m.history===false&&!done&&(m.nights||0)<28&&!LS.get("histX"))}
+$("histX").addEventListener("click",()=>{LS.set("histX",1);$("histCard").hidden=true});
+$("histBtn").addEventListener("click",async()=>{const msg=$("histMsg");msg.style.color="var(--mute)";msg.textContent="Checking with Garmin…";
+  try{await WEB.api("/api/backfill",{method:"POST"});msg.style.color="var(--sl)";msg.textContent="Loading your history. It arrives over the next few minutes: tap refresh in a bit.";setTimeout(()=>$("histCard").hidden=true,6000)}
+  catch(e){msg.style.color="var(--mute)";msg.textContent=e&&e.code==="http_403"?"Garmin doesn't show it as on yet. It can take a minute after you switch it on; try again shortly.":"Couldn't reach Garmin. Try again in a minute."}});
+if(WEB&&!WEB.signedIn()){const t=$("histTip");if(t)t.hidden=false}
 // Tap a bar in any chart to read its day and value; tap it again (or another bar) to change; tap again to go back.
 document.addEventListener("click",e=>{const b=e.target.closest(".cols span[data-tv]");if(!b)return;const c=b.parentElement,on=b.classList.contains("on");
   c.querySelectorAll("span.on").forEach(x=>x.classList.remove("on"));c.classList.toggle("sel",!on);if(!on)b.classList.add("on");
@@ -1887,7 +1899,7 @@ async function boot(){
     if(!Object.keys(LOGS).length)LOGS=LS.get("logs")||{};
   }else{LOGS=LS.get("logs")||{};WH=LS.get("wellhist")||{};NAPS=LS.get("naps")||{};MANPLAN=LS.get("manplan")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
   if(WEB){setTimeout(paintInstall,800);setTimeout(paintPush,900)}
-  if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m&&m.device){DEV=String(m.device).replace(/^garmin\s*/i,"");paintSrc()}}).catch(()=>{});
+  if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m&&m.device){DEV=String(m.device).replace(/^garmin\s*/i,"");paintSrc()}paintHist(m)}).catch(()=>{});
   if(WEB&&WEB.signedIn()&&!OVER.dob&&!G.dob)setTimeout(()=>{if(!$("banner").textContent&&$("calibCard").hidden&&$("setup").hidden)banner("Add your birthday, weight, max HR and FTP in Profile so your scores are accurate. Garmin doesn't share them with apps.")},1500);
   load(false);
 }
