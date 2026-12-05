@@ -3,6 +3,7 @@
 // that returns data in the same shape the Greenlit app already understands.
 
 import { vapid, sendPush } from "./push.js";
+import { sendEmail, welcomeEmail, checkUnsub } from "./email.js";
 
 const GARMIN_AUTH = "https://connect.garmin.com/oauth2Confirm";
 const GARMIN_TOKEN = "https://connectapi.garmin.com/di-oauth2-service/oauth/token"; // per Garmin OAuth2 PKCE spec
@@ -430,6 +431,22 @@ export default {
         return json({ faults: r.results || [], users: users?.n ?? 0 });
       }
 
+      if (p === "/api/unsubscribe") { // one-tap unsubscribe from product updates (link in every email)
+        const uid = url.searchParams.get("u"), ok = await checkUnsub(env, uid, url.searchParams.get("t"));
+        if (ok) await env.DB.prepare("UPDATE users SET email_updates = 0 WHERE id = ?").bind(uid).run();
+        const msg = ok ? "You're unsubscribed from Greenlit updates. You'll still get rare, important account messages." : "This unsubscribe link isn't valid. Email support@getgreenlit.net and we'll sort it out.";
+        if (m === "POST") return json({ ok });
+        return new Response(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Greenlit</title><body style="font-family:-apple-system,Helvetica,Arial,sans-serif;background:#0a0f1c;color:#e8edf5;padding:40px 22px;max-width:520px;margin:auto"><h2 style="color:#2ee696">Greenlit</h2><p>${msg}</p><p><a style="color:#2ee696" href="/">Open Greenlit</a></p></body>`, { headers: { "content-type": "text/html; charset=utf-8" } });
+      }
+      if (p === "/api/admin/broadcast" && m === "POST") { // owner sends an email: {subject,title,html,text,audience:"updates"|"all",test:"you@x"}
+        if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
+        const b = await req.json().catch(() => ({}));
+        if (!b.subject || !b.html) return err(400, "bad_request", "subject and html are required");
+        const list = b.test ? [{ id: null, email: b.test }] : ((await env.DB.prepare(`SELECT id, email FROM users WHERE email IS NOT NULL ${b.audience === "all" ? "" : "AND email_updates = 1"}`).all()).results || []);
+        let sent = 0; const errors = [];
+        for (const u of list) { const r = await sendEmail(env, { to: u.email, subject: b.subject, title: b.title, html: b.html, text: b.text, uid: u.id, marketing: b.audience !== "all" }); r.ok ? sent++ : errors.push(r.error); await new Promise((z) => setTimeout(z, 600)); }
+        return json({ recipients: list.length, sent, errors: errors.slice(0, 5) });
+      }
       if (p === "/api/admin/backfill") { // /api/admin/backfill?key=ADMIN_KEY&user=<id>&days=60  (or user=all)
         if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
         const who = url.searchParams.get("user"), days = Math.min(365, +url.searchParams.get("days") || 60);
@@ -470,6 +487,10 @@ export default {
           const b = await req.json().catch(() => ({})), e = String(b.email || "").trim().toLowerCase().slice(0, 200);
           if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return err(400, "bad_email", "That email doesn't look right.");
           await env.DB.prepare("UPDATE users SET email = ?, email_updates = ?, email_at = ? WHERE id = ?").bind(e || null, e && b.updates ? 1 : 0, now(), user.id).run();
+          if (e && e !== (user.email || "")) { // new or changed address: send the welcome email
+            const w = welcomeEmail();
+            ctxRef.ctx?.waitUntil(sendEmail(env, { to: e, ...w, uid: user.id }).then((r) => { if (!r.ok) return logFault(env, user.id, "email", "welcome_failed", r.error); }));
+          }
           return json({ ok: true, email: e || null, emailUpdates: !!(e && b.updates) });
         }
         if (p === "/api/push/key" && m === "GET") return json({ key: (await vapid(env)).pub });
