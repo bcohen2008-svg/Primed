@@ -336,6 +336,7 @@ rect.seg{animation:segon .25s ease-out both}@keyframes segon{from{opacity:0}}
     <div class="small mute" style="margin-bottom:8px">Tap any bar to see that day's number.</div><div id="trendCharts"></div>
   </div>
   <div class="card"><h2 data-i="accuracy">Is Greenlit right for you?</h2><div id="acc"></div></div>
+  <div id="tagIns"></div>
   <div class="card"><h2>This week vs last week</h2><div class="grid" id="cmp"></div><a href="#week" class="primary" style="display:grid;place-items:center;min-height:46px;border-radius:12px;text-decoration:none;margin-top:12px;font-weight:700">Open weekly report</a></div>
 </section>
 
@@ -512,6 +513,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 .seg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .seg button{padding:0}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .sheet select{width:100%;font-weight:500}
+.tagw{display:flex;flex-wrap:wrap;gap:6px}.tagw button{min-height:36px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:600}.tagw button[aria-pressed=true],#drinks button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 </style>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetT">
   <div>
@@ -519,6 +521,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
     <p class="small mute" style="margin-top:0" id="wPct">1 = bad, 5 = great. Counts for 20% of today's score.</p>
     <div id="qs"></div>
     <div class="q"><span>Illness</span><select id="ill"><option value="none">No symptoms</option><option value="neck">Above the neck only, no fever</option><option value="body">Fever, chest or body symptoms</option></select></div>
+    <div class="q"><span>Last night <span class="mute" style="font-weight:400">(optional, doesn't change the score)</span></span><div class="tagw" id="tagw"></div><div id="tagDr" hidden style="margin-top:8px"><div class="small mute" style="margin-bottom:6px">Drinks</div><div class="seg" id="drinks"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button><button type="button" data-v="5">5+</button></div></div></div>
     <button class="primary" id="saveW" type="button">Save and rescore</button>
     <div class="small mute" id="wMsg" style="margin-top:8px"></div>
   </div>
@@ -581,7 +584,7 @@ const IMP=()=>P.units==="imperial";
 const paceSec=()=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(P.pace||"").trim());return m?(+m[1])*60+(+m[2]):null};
 const thrSpeed=()=>{const s=paceSec();return s?1000/s:null};
 const Q=[["fatigue","Freshness"],["soreness","Muscles"],["stress","Stress (5 = calm)"],["motivation","Motivation"]];
-let W={fatigue:0,soreness:0,stress:0,motivation:0}, WH={}, NAPS={}, GNAP={}, MANPLAN={}, ILL="none", DATA=null, db=null, lastSaved="", R=null, TN=7, WAKE=null, HIST=[], DEMO=false;
+let TAGS={}, W={fatigue:0,soreness:0,stress:0,motivation:0}, WH={}, NAPS={}, GNAP={}, MANPLAN={}, ILL="none", DATA=null, db=null, lastSaved="", R=null, TN=7, WAKE=null, HIST=[], DEMO=false;
 
 /* ---------- routing ---------- */
 const VIEWS=["today","sleep","recovery","strain","trends","profile","welcome","week","age","coach"];
@@ -606,10 +609,40 @@ $("ill").addEventListener("change",e=>{ILL=e.target.value});
 const openSheet=()=>{$("sheet").hidden=false;$("closeSheet").focus()};const closeSheet=()=>{$("sheet").hidden=true};
 $("closeSheet").addEventListener("click",closeSheet);$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+/* ---------- lifestyle tags: explain the numbers, never change them ---------- */
+const TAGL=[["alcohol","🍷 Alcohol"],["meal","🍝 Late big meal"],["caffeine","☕ Caffeine after 2 pm"],["late","🏋️ Hard training after 7 pm"],["travel","✈️ Travel / time zones"],["heat","🔥 Sauna or hot night"],["stress","😣 Stressful day"],["sick","🤒 Feeling sick"]];
+const TAGW={alcohol:"Alcohol lowers HRV and raises resting heart rate during sleep, even at 1–2 drinks, and the effect grows with each drink. You can feel fine while your body isn't fully recovered. It usually settles in 1–2 nights.",
+ meal:"A big meal close to bed keeps digestion working overnight, which can raise resting heart rate and lower HRV.",
+ caffeine:"Caffeine lasts many hours, so an afternoon coffee can make sleep lighter and shorter, even if you fall asleep fine.",
+ late:"Hard training late in the evening keeps heart rate up for hours, so overnight HRV is often lower. That's fatigue from the session, not illness.",
+ travel:"Travel and time-zone changes shift your body clock, which lowers sleep quality and HRV for a few days.",
+ heat:"Heat (sauna, hot room) raises heart rate overnight. A cooler bedroom helps.",
+ stress:"Mental stress shows up in the same signals as physical fatigue: lower HRV, higher resting heart rate.",
+ sick:"Lower HRV and higher resting heart rate are common early signs of getting sick. Rest beats training through it."};
+let TAGT={};
+function paintTags(){const t=TAGT;$("tagw").innerHTML=TAGL.map(([k,l])=>`<button type="button" data-t="${k}" aria-pressed="${!!t[k]}">${l}</button>`).join("");
+  $("tagDr").hidden=!t.alcohol;$("drinks").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.v===+t.alcohol)))}
+$("tagw").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.t;if(TAGT[k])delete TAGT[k];else TAGT[k]=k==="alcohol"?2:1;paintTags()});
+$("drinks").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;TAGT.alcohol=+b.dataset.v;paintTags()});
+async function saveTags(){if(DEMO)return;const keep=addD(today,-90);Object.keys(TAGS).forEach(k=>{if(k<keep||!Object.keys(TAGS[k]||{}).length)delete TAGS[k]});LS.set("tags",TAGS);const d=udoc("tags");if(d)try{await d.set({t:TAGS})}catch(e){logErr("save_tags",e)}}
+const tagName=(k,v)=>k==="alcohol"?`${v>=5?"5+":v} drink${v>1?"s":""}`:(TAGL.find(x=>x[0]===k)||["",k])[1].replace(/^\S+ /,"").toLowerCase();
+// Notes for today: only when relevant (numbers actually off), or when you feel better than your body numbers
+function tagNotes(r){const t=TAGS[r.last.date]||{},ks=Object.keys(t),out=[];
+  const off=(r.zt!=null&&r.zt<=-0.5)||(r.rhr-r.rM>=2)||r.body<50;
+  if(ks.length){const names=ks.map(k=>tagName(k,t[k])).join(", ");
+    if(off){const main=t.sick?"sick":t.alcohol?"alcohol":ks[0];out.push(["warn",`You logged ${names} last night, which likely explains part of today's lower numbers. ${TAGW[main]}${main==="alcohol"&&t.alcohol>=3?" After 3+ drinks, keep today easy even if you feel good.":""}`])}
+    else out.push(["",`You logged ${names} last night and your numbers held up. Nice.`])}
+  if(r.well!=null&&r.well>=65&&r.body<45)out.push(["warn",`You feel better (${Math.round(r.well)}) than your body numbers (${Math.round(r.body)}). That's common after alcohol, a late night or short sleep: feeling fine doesn't always mean recovered, so the score stays as measured.`]);
+  return out}
+// Personal insights once there's enough tagged data
+function tagInsights(r){const by={};r.days.forEach(d=>{if(d.body!=null)by[d.date]=d.body});HIST.forEach(x=>{if(x&&x.date&&x.body!=null&&by[x.date]==null)by[x.date]=x.body});
+  const dates=Object.keys(by),res=[];TAGL.forEach(([k,l])=>{const w=dates.filter(d=>(TAGS[d]||{})[k]),wo=dates.filter(d=>!Object.keys(TAGS[d]||{}).length);
+    if(w.length>=3&&wo.length>=5){const a=mean(w.map(d=>by[d])),b=mean(wo.map(d=>by[d])),dl=Math.round(a-b);res.push(`<div class="mini"><div><b>${l}</b><div class="small mute">${w.length} mornings after vs ${wo.length} clear</div></div><b class="${dl<=-3?"dn":dl>=3?"up":""}">${dl>0?"+":""}${dl}</b></div>`)}});
+  return res.length?`<div class="card"><h2 data-i="tags">What affects your recovery</h2>${res.join("")}<div class="small mute" style="margin-top:8px">Average next-morning Recovery compared with mornings with nothing logged. A pattern, not proof.</div></div>`:""}
 function paintWellCard(){const done=Object.values(W).every(v=>v>0);
   $("wellCard").innerHTML=done?`<div class="mini"><div><h2 style="margin:0">Morning check</h2><span class="small mute">Done · tap to edit</span></div><b class="up">${Math.round((Object.values(W).reduce((a,b)=>a+b,0)-4)/16*100)}</b></div>`
     :`<h2>Morning check</h2><div class="small mute" style="margin-bottom:10px">How do you feel? 10 seconds, ${Math.round((R&&R.ww||0.2)*100)}% of today's score.${R&&R.ww>0.25?" Greenlit is still learning your body, so how you feel counts extra for now.":""}</div><button class="primary" type="button">Start check</button>`;}
-$("wellCard").addEventListener("click",()=>{const e=$("wPct");if(e)e.textContent=`1 = bad, 5 = great. Counts for ${Math.round((R&&R.ww||0.2)*100)}% of today's score.`;openSheet()});
+$("wellCard").addEventListener("click",()=>{TAGT={...(TAGS[today]||{})};paintTags();const e=$("wPct");if(e)e.textContent=`1 = bad, 5 = great. Counts for ${Math.round((R&&R.ww||0.2)*100)}% of today's score.`;openSheet()});
 
 /* ---------- engine ---------- */
 const trimp=(min,hr,rest)=>{const r=Math.max(0,(hr-rest)/(P.maxhr-rest));return min*r*0.64*Math.exp(1.92*r)};
@@ -942,7 +975,7 @@ function render(r){
   $("pBody").textContent=Math.round(r.body);$("pWell").textContent=r.well==null?"–":Math.round(r.well);
   $("pLoad").textContent=Math.round(r.loadS);$("pTarget").textContent=r.noInt?BANDS[0].tt:B.tt;
   $("gates").innerHTML=r.gates.map(([g,h])=>`<div class="gate ${h?"":"warn"}">${esc(g)}</div>`).join("");
-  $("flags").innerHTML=r.flags.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join("");
+  $("flags").innerHTML=[...tagNotes(r),...r.flags].map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join("");
   paintWellCard();renderGoals(r);renderSleep(r);renderRecovery(r);renderStrain(r);renderTrends();renderPlan(r);if(CUR==="week")renderWeek();renderAgeCard();if(CUR==="age")renderAge();renderRate();renderAcc();paintSrc();paintInstall();paintPush();if(!render.toured){render.toured=1;setTimeout(()=>tourOpen(false),600)}if(CUR==="coach"&&!COACH_BUSY)chatPaint();
 }
 // Realistic target: never more than 1 h above your average sleep over the last 30 days, and never more
@@ -1092,6 +1125,7 @@ const dl=k=>new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short
   if(nW){CI=0;rows.push(["Morning check",hr.map(x=>col(x.wellness??null,100,"#8b96a5",`${Math.round(x.wellness)} / 100`)),hav("wellness"),v=>Math.round(v)])}
   $("trendCharts").innerHTML=(nR<3?'<div class="small mute" style="margin-bottom:10px">Readiness and morning-check history fill in from the days you open the app.</div>':"")+rows.map(([n,c,a,f])=>`<div class="trow"><div class="h"><b data-i="${{Readiness:"readiness",Recovery:"recovery",Effort:"strain","Sleep score":"sleep",HRV:"hrvt","Resting HR":"rhr","Morning check":"wellness"}[n]}" role="button" tabindex="0">${n}</b><span class="mute" data-avg="avg ${a==null?"–":f(a)}">avg ${a==null?"–":f(a)}</span></div><div class="cols">${c.join("")}</div></div>`).join("")
     +`<div class="small mute">${esc(new Date(d[0].date+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"}))} – today</div>`;
+  $("tagIns").innerHTML=tagInsights(r);
   const wk=r.days.slice(-7),pw=r.days.slice(-14,-7),av=(a,k)=>{const v=a.map(x=>x[k]).filter(x=>x!=null);return v.length?mean(v):null};
   $("cmp").innerHTML=[["Recovery","body",v=>Math.round(v)+"%",1],["Effort","strain",v=>Math.round(v),null],["Sleep","sleep",v=>H(v),1],["HRV","hrv",v=>Math.round(v)+" ms",1]].map(([n,k,f,goodUp])=>{const a=av(wk,k),b=av(pw,k);if(a==null)return"";
     const dl=b==null?null:a-b,cls=dl==null||goodUp==null||Math.abs(dl)<1e-9?"":(dl>0)===!!goodUp?"up":"dn";
@@ -1229,6 +1263,7 @@ function info(k){
    readiness:["Readiness","Today's single score: 65% Body (recovery), 20% your morning check, 15% training load (in your first weeks the morning check counts up to 40%, because Greenlit doesn't know your body yet). It decides the colour and the call.",`${Math.round(r.score)} today → ${B.call}.${r.gates.length?" A hard stop applies: "+r.gates[0][0]:""}`,"67+ go hard · 34–66 steady Z2 or short intensity · 33 or less easy or rest. Hard stops (illness, not recovered) always win."],
    recovery:["Recovery","How recovered your body is, from HRV, resting HR, sleep, breathing and bedtime regularity, compared with your own last 28 nights. 1–99%, your normal is about 58%.",`${Math.round(r.body)}% today.`,r.body>=67?"Your body can take a hard session.":r.body>=34?"Fine for steady training. Keep intensity short.":"Your body wants an easy day or rest."],
    body:["Body","Your Recovery score, used as 65% of Readiness (45% in your first week, when the morning check counts more; 80% if you skip the morning check).",`${Math.round(r.body)} today.`,"Improve it with consistent sleep, easy days after hard ones, and less late caffeine and alcohol."],
+   tags:["What affects your recovery","Things you tick in the morning check under \"Last night\" (alcohol, late meals, caffeine, late training, travel, heat, stress, feeling sick). They never change your score: they explain it. Once a tag has 3+ mornings and you have 5+ clear mornings, this compares your average Recovery after each.","","Research: even 1–2 drinks lower overnight HRV, more with each drink, and people often feel fine while still under-recovered."],
    wellness:["Morning check","How you feel: freshness, muscles, stress and motivation, 1–5 each. 20% of Readiness (40% in your first week); after 7 check-ins, half of it compares today with your usual answers. Research shows how athletes feel tracks training load as well as or better than many sensors.",r.well==null?"Not done today.":`${Math.round(r.well)} today.${r.lowItem?" One item was 2 or lower, so the call dropped one level.":""}`,"Do it every morning before looking at the numbers, so they don't bias you."],
    load:["Load","Whether your recent training has worn off. The lower of: how much of your recovery time from recent sessions has passed, and your acute vs chronic load balance.",`${Math.round(r.loadS)} today. ${r.rem===0?"Fully recovered from recent sessions.":`About ${Math.round(r.rem)} h of recovery left.`}`,"Low load score = save intensity for later."],
    target:["Effort target","How much total effort fits today, based on the colour.",`Today: ${r.noInt?BANDS[0].tt:B.tt}. You're at ${Math.round(r.todayStrain)}.`,`Green ${BANDS[2].tt} · steady ${BANDS[1].tt} · easy ${BANDS[0].tt}. Stop adding effort once you reach the top.`],
@@ -1510,7 +1545,7 @@ $("sugg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)c
 
 /* ---------- your data: export / delete ---------- */
 $("expBtn").addEventListener("click",async()=>{
-  const out={app:"Greenlit",version:APPV,dataSource:SRC(),exportedAt:new Date().toISOString(),profile:{...P},yourChanges:OVER,fromGarmin:G,wakeTime:WAKE,morningCheckToday:{...W,illness:ILL},morningCheckHistory:WH,naps:NAPS,plannedByHand:MANPLAN,sessionRatings:LOGS,history:HIST,today:R?{readiness:Math.round(R.score),recovery:Math.round(R.body),strain:+R.todayStrain.toFixed(1),sleepPct:Math.round(R.SP*100)}:null};
+  const out={app:"Greenlit",version:APPV,dataSource:SRC(),exportedAt:new Date().toISOString(),profile:{...P},yourChanges:OVER,fromGarmin:G,wakeTime:WAKE,morningCheckToday:{...W,illness:ILL},morningCheckHistory:WH,naps:NAPS,lastNightTags:TAGS,plannedByHand:MANPLAN,sessionRatings:LOGS,history:HIST,today:R?{readiness:Math.round(R.score),recovery:Math.round(R.body),strain:+R.todayStrain.toFixed(1),sleepPct:Math.round(R.SP*100)}:null};
   const dl=await claude.use("downloads");
   if(!dl){$("dMsg").textContent="Saving files isn't available in this view. Open Greenlit on claude.ai to export.";return}
   try{await dl.save({filename:`primed-data-${today}.json`,data:new Blob([JSON.stringify(out,null,2)],{type:"application/json"})});$("dMsg").textContent="Exported."}
@@ -1524,7 +1559,7 @@ $("delYes").addEventListener("click",async()=>{
   if(db&&UID){try{const q=await db.collection(`data/users/${UID}`).limit(1000).get();for(const d of q.docs){try{await db.doc(`data/users/${UID}/${d.id}`).delete();n++}catch(e){fail++}}}catch(e){fail++}
     if(IS_OWNER){for(const c of["days","wellness"]){try{const q=await db.collection(c).limit(1000).get();for(const d of q.docs){try{await db.doc(`${c}/${d.id}`).delete();n++}catch(e){fail++}}}catch(e){}}
       for(const k of["settings/profile","settings/wake"])try{await db.doc(k).delete()}catch(e){}}}
-  OVER={};LOGS={};HIST=[];WH={};NAPS={};MANPLAN={};WAKE=null;W={fatigue:0,soreness:0,stress:0,motivation:0};ILL="none";lastSaved="";paintQ();recomputeP();paintProfile();paintWellCard();rescore();renderAcc();
+  OVER={};LOGS={};HIST=[];WH={};NAPS={};TAGS={};MANPLAN={};WAKE=null;W={fatigue:0,soreness:0,stress:0,motivation:0};ILL="none";lastSaved="";paintQ();recomputeP();paintProfile();paintWellCard();rescore();renderAcc();
   $("delBox").hidden=true;$("delYes").disabled=false;$("dMsg").textContent=fail?`Deleted ${n} items; ${fail} couldn't be removed. Try again.`:"Deleted. Settings are back to your Garmin values. Opening Greenlit again will start fresh history from today.";
 });
 
@@ -1780,6 +1815,7 @@ async function persist(r){
 $("saveW").addEventListener("click",async()=>{
   if(!Object.values(W).every(v=>v>0)&&ILL==="none"){$("wMsg").textContent="Tap a number for all four first.";return}
   if(Object.values(W).every(v=>v>0)&&!DEMO){WH[today]=Object.values(W).reduce((a,b)=>a+b,0);const ks=Object.keys(WH).sort();ks.slice(0,-60).forEach(k=>delete WH[k]);LS.set("wellhist",WH);const hd=udoc("wellhist");if(hd)Promise.resolve().then(()=>hd.set({h:WH})).catch(e=>logErr("save_wellhist",e))}
+  TAGS[today]={...TAGT};saveTags();
   rescore();closeSheet();
   if(!DEMO)LS.set("w-"+today,{...W,illness:ILL});const wd=udoc("w-"+today);if(wd&&!DEMO)try{await wd.set({...W,illness:ILL,date:today})}catch(e){}
 });
@@ -1819,12 +1855,14 @@ async function boot(){
     try{const s=await udoc("logs").get();if(s.exists)LOGS=(s.data()||{}).logs||{}}catch(e){}
     try{const s=await udoc("wellhist").get();if(s.exists)WH=(s.data()||{}).h||{}}catch(e){}
     try{const s=await udoc("naps").get();if(s.exists)NAPS=(s.data()||{}).naps||{}}catch(e){}
+    try{const s=await udoc("tags").get();if(s.exists)TAGS=(s.data()||{}).t||{}}catch(e){}
+    if(!Object.keys(TAGS).length)TAGS=LS.get("tags")||{};
     try{const s=await udoc("manplan").get();if(s.exists)MANPLAN=(s.data()||{}).p||{}}catch(e){}
     if(!Object.keys(MANPLAN).length)MANPLAN=LS.get("manplan")||{};
     if(!Object.keys(NAPS).length)NAPS=LS.get("naps")||{};
     if(!Object.keys(WH).length)WH=LS.get("wellhist")||{};
     if(!Object.keys(LOGS).length)LOGS=LS.get("logs")||{};
-  }else{LOGS=LS.get("logs")||{};WH=LS.get("wellhist")||{};NAPS=LS.get("naps")||{};MANPLAN=LS.get("manplan")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
+  }else{LOGS=LS.get("logs")||{};WH=LS.get("wellhist")||{};NAPS=LS.get("naps")||{};TAGS=LS.get("tags")||{};MANPLAN=LS.get("manplan")||{};const l=LS.get("profile");if(l){OVER=l.over||{};if(l.wake!=null)WAKE=+l.wake}const w=LS.get("w-"+today);if(w){Q.forEach(([k])=>{if(+w[k])W[k]=+w[k]});paintQ();paintWellCard()}recomputeP();paintProfile()}
   if(WEB){setTimeout(paintInstall,800);setTimeout(paintPush,900)}
   if(WEB&&WEB.signedIn())WEB.me().then(m=>{if(m){DEVS=Array.isArray(m.devices)?m.devices:[];if(m.device)DEV=String(m.device);paintSrc();paintWatch()}paintHist(m);ME_EMAIL={email:m&&m.email,emailUpdates:m&&m.emailUpdates,name:m&&m.name};paintEmail()}).catch(()=>{});
   if(WEB&&WEB.signedIn()&&!OVER.dob&&!G.dob)setTimeout(()=>{if(!$("banner").textContent&&$("calibCard").hidden&&$("setup").hidden)banner("Add your birthday, weight, max HR and FTP in Profile so your scores are accurate. Garmin doesn't share them with apps.")},1500);
