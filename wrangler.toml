@@ -8,6 +8,12 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = ["/api/*", "/auth/*", "/garmin/*"]
 
+# Custom domain (bought on Cloudflare): the app and API answer on getgreenlit.net and www.getgreenlit.net.
+routes = [
+  { pattern = "getgreenlit.net", custom_domain = true },
+  { pattern = "www.getgreenlit.net", custom_domain = true }
+]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "primed"
