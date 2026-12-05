@@ -12,9 +12,9 @@
 /* VOICE: a performance coach on your wrist: calm, exact, one decision a day.
    IDEA: an instrument cluster at night: black glass, three glowing gauges, the call in plain words.
    PICTURE: one big readiness number and call, with Sleep / Recovery / Effort tiles beneath, the readiness call under them.
-   COLOUR and TYPE: near-black in both themes; recovery green/amber/red, sleep periwinkle, effort orange, navy background; Barlow Condensed numbers, Barlow text.
+   COLOUR and TYPE: near-black in both themes; recovery mint/sky/violet (colour-blind safe, brand green = ready), sleep gold, effort coral, navy background; Barlow Condensed numbers, Barlow text.
    LAYOUT: top bar, one view at a time (Today, Sleep, Recovery, Effort, Trends, Profile), bottom tab bar on phones. */
-:root{color-scheme:dark;--bg:#0a0f1c;--card:#121a2b;--card2:#172136;--line:#24304a;--ink:#eef2f6;--mute:#8b96a5;--g:#16c47f;--y:#f5c400;--r:#ff4d4f;--sl:#2ad1b6;--st:#ff7a45;--band:#16c47f}
+:root{color-scheme:dark;--bg:#0a0f1c;--card:#121a2b;--card2:#172136;--line:#24304a;--ink:#eef2f6;--mute:#8b96a5;--g:#2ee6a0;--y:#3cc4ff;--r:#7b5cff;--sl:#ffcf5c;--st:#ff6b4a;--band:#2ee6a0;--warn:#ffb347;--bad:#ff6b6b}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
 body{margin:0;background:radial-gradient(1200px 500px at 50% -200px,#18233d 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -24,7 +24,7 @@ h1{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:18px 0 4px;letter-spa
 h2{font:600 15px/1.2 Barlow,sans-serif;color:var(--mute);margin:0 0 10px}
 .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
 .primary{background:var(--st);border-color:var(--st);color:#1a0d05;width:100%}
-.mute{color:var(--mute)}.small{font-size:13px}.up{color:var(--g)}.dn{color:var(--r)}
+.mute{color:var(--mute)}.small{font-size:13px}.up{color:var(--g)}.dn{color:var(--bad)}
 button,input,select{font:600 16px Barlow,sans-serif;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);padding:0 14px}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--st);outline-offset:2px}
@@ -46,7 +46,7 @@ button{cursor:pointer}
 .top{position:sticky;top:0;z-index:5;background:rgba(10,15,28,.85);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
 .top .wrap{display:flex;align-items:center;gap:10px;min-height:58px}
 .logo{display:flex;align-items:center;gap:8px;font:700 22px "Barlow Condensed",sans-serif;letter-spacing:.5px;text-decoration:none;color:var(--ink)}
-.logo i{flex:none;display:block;width:22px;height:22px;border-radius:50%;background:conic-gradient(var(--g) 0 33%,var(--sl) 0 66%,var(--st) 0);box-shadow:0 0 14px rgba(43,140,255,.5)}
+.logo i{flex:none;display:block;width:22px;height:22px;border-radius:50%;background:linear-gradient(90deg,var(--g) 0 33%,var(--sl) 0 66%,var(--st) 0);box-shadow:0 0 14px rgba(43,140,255,.5)}
 .top .date{color:var(--mute);font-size:14px;margin-left:auto;text-align:right;white-space:nowrap}
 .icon{min-width:44px;padding:0;display:grid;place-items:center}
 .desk{display:none;gap:4px}
@@ -56,7 +56,7 @@ button{cursor:pointer}
 </style>
 <header class="top">
   <div class="wrap">
-    <a class="logo" href="#today"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="24" fill="none" stroke="#16c47f" stroke-width="7" stroke-dasharray="108 200" transform="rotate(-90 32 32)" stroke-linecap="round"/><circle cx="32" cy="32" r="13" fill="none" stroke="#2ad1b6" stroke-width="7" stroke-dasharray="55 200" transform="rotate(30 32 32)" stroke-linecap="round"/><circle cx="32" cy="32" r="4.5" fill="#ff7a45"/></svg>GREENLIT</a>
+    <a class="logo" href="#today"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><rect x="7" y="8" width="13" height="48" rx="6.5" fill="#1d2740"/><rect x="25.5" y="8" width="13" height="48" rx="6.5" fill="#1d2740"/><rect x="44" y="8" width="13" height="48" rx="6.5" fill="#1d2740"/><rect x="7" y="14" width="13" height="42" rx="6.5" fill="#2ee6a0"/><rect x="25.5" y="26" width="13" height="30" rx="6.5" fill="#ffcf5c"/><rect x="44" y="34" width="13" height="22" rx="6.5" fill="#ff6b4a"/></svg>GREENLIT</a>
     <nav class="desk" id="deskNav"><a href="#today">Today</a><a href="#sleep">Sleep</a><a href="#recovery">Recovery</a><a href="#strain">Effort</a><a href="#trends">Trends</a><a href="#coach">Coach</a><a href="#age">Age</a><a href="#week">Weekly</a><a href="#welcome">About</a></nav>
     <span class="date" id="dateL">Loading…</span>
     <button class="icon" id="refresh" type="button" aria-label="Refresh data"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
@@ -100,15 +100,15 @@ button{cursor:pointer}
   </div>
   <h2 style="margin-top:20px">What you get</h2>
   <div class="feat">
-    <div class="card"><svg viewBox="0 0 24 24" fill="none" stroke="#16c47f" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg><b>A daily readiness call</b><span class="mute">Recovery from HRV, resting HR, sleep and breathing against your own 28-night normal, plus how you feel.</span></div>
-    <div class="card"><svg viewBox="0 0 24 24" fill="none" stroke="#ff7a45" stroke-width="2"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg><b>Effort with a target</b><span class="mute">Every session scored 0–100 from power, pace or heart rate, with today's ideal range.</span></div>
+    <div class="card"><svg viewBox="0 0 24 24" fill="none" stroke="#2ee6a0" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg><b>A daily readiness call</b><span class="mute">Recovery from HRV, resting HR, sleep and breathing against your own 28-night normal, plus how you feel.</span></div>
+    <div class="card"><svg viewBox="0 0 24 24" fill="none" stroke="#ff6b4a" stroke-width="2"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg><b>Effort with a target</b><span class="mute">Every session scored 0–100 from power, pace or heart rate, with today's ideal range.</span></div>
     <div class="card"><svg viewBox="0 0 24 24" fill="none" stroke="#f5c400" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><b>Workout verdicts</b><span class="mute">Reads your planned session and says go, shorten it, or swap it, with what to do instead.</span></div>
-    <div class="card"><svg viewBox="0 0 24 24" fill="none" stroke="#2ad1b6" stroke-width="2"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/></svg><b>Sleep planner</b><span class="mute">How much sleep you need tonight after today's training, and when to go to bed.</span></div>
+    <div class="card"><svg viewBox="0 0 24 24" fill="none" stroke="#ffcf5c" stroke-width="2"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/></svg><b>Sleep planner</b><span class="mute">How much sleep you need tonight after today's training, and when to go to bed.</span></div>
   </div>
   <div class="card" style="margin-top:14px"><h2>How it works</h2><div class="steps">
     <div><span><b>Connect your Garmin.</b> <span class="mute">Sleep, HRV, activities and planned workouts sync automatically.</span></span></div>
     <div><span><b>Do the 10-second morning check.</b> <span class="mute">Freshness, muscles, stress and motivation.</span></span></div>
-    <div><span><b>Follow the call.</b> <span class="mute">Green: go hard. Yellow: steady. Red: easy or rest. Tonight's bedtime is ready too.</span></span></div>
+    <div><span><b>Follow the call.</b> <span class="mute">Green: go hard. Blue: steady. Purple: easy or rest. Tonight's bedtime is ready too.</span></span></div>
   </div></div>
   <p class="small mute" style="margin:16px 0 30px">Greenlit is a training tool, not a medical device, and doesn't diagnose or treat any condition. If you feel unwell, see a doctor. Not affiliated with Garmin or WHOOP.</p>
 </section>
@@ -131,7 +131,7 @@ button{cursor:pointer}
 <section data-view="age" hidden>
   <h1>Greenlit Age</h1>
   <div class="card" data-i="page"><div class="agehero"><div class="small mute">Your physiological age</div><div class="big num" id="ageBig">--</div><div class="vs" id="ageVs"></div><div class="pace" id="agePace" data-i="pace"></div></div></div>
-  <div class="card"><h2>What moves it</h2><div class="small mute" style="margin:-4px 0 12px">Green bars take years off, red bars add years, compared with a typical person your age. Tap a row for the science.</div><div class="instead small" id="ageAdj" style="margin:-2px 0 14px" data-i="ageadj"></div><div class="contrib" id="contrib"></div></div>
+  <div class="card"><h2>What moves it</h2><div class="small mute" style="margin:-4px 0 12px">Green bars take years off, purple bars add years, compared with a typical person your age. Tap a row for the science.</div><div class="instead small" id="ageAdj" style="margin:-2px 0 14px" data-i="ageadj"></div><div class="contrib" id="contrib"></div></div>
   <div class="card"><h2>How it's calculated</h2>
     <p class="small" style="margin-top:0">Each habit or marker is turned into a mortality hazard ratio from large meta-analyses, compared with a typical person your age and sex. It is then age-adjusted: it only acts on the share of deaths caused by disease and ageing at your age (CDC causes of death by age), and its strength is tuned by age (fitness constant, activity stronger with age, other markers weaker with age). Hazard ratios become years with the Gompertz law (adult mortality risk doubles about every 8 years, so a 9% higher risk ≈ +1 year). The years add up to your Greenlit Age. The Aging trend asks: if your last 14 days continued, how fast would your Greenlit Age move per calendar year?</p>
     <p class="small mute">It uses your last 4 weeks of data, so it's less stable at first. Lean body mass is included when you add your body fat % in Profile. Each contributor is capped at ±4 years and the total at 8 years younger / 12 older. A health estimate for motivation, not a medical test.</p>
@@ -169,8 +169,11 @@ button{cursor:pointer}
 .dial{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:inherit;padding:12px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
 .dial .lab{font-weight:600;font-size:13px;color:var(--mute)}
 .dial .tv{font-size:clamp(26px,7vw,36px);line-height:1}
-.dial .tm{position:relative;height:6px;border-radius:4px;background:#202b42;overflow:hidden;margin:4px 0 2px}
-.dial .tm i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.dial .tm{position:relative;height:12px;border-radius:7px;background:#1a2338;overflow:hidden;margin:6px 0 2px;box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.dial .tm i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;transform-origin:left;animation:grow 1.1s cubic-bezier(.22,1.2,.36,1) both}
+.dial .tm i::after{content:"";position:absolute;inset:2px 4px auto 4px;height:3px;border-radius:2px;background:rgba(255,255,255,.35)}
+@keyframes grow{from{transform:scaleX(0)}}
+.rise{animation:rise 1.3s cubic-bezier(.22,1.15,.36,1) both}@keyframes rise{from{transform:translateY(var(--h))}}
 .dial .tm u{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.18)}
 .dial .sub{font-size:12px;color:var(--mute)}
 .call{border-left:5px solid var(--band);position:relative;overflow:hidden}
@@ -207,7 +210,7 @@ button{cursor:pointer}
     <div class="callrow"><span class="score num sk" id="rScore" style="min-width:90px">00</span><span class="verb sk" id="rCall">Loading your data</span></div>
     <p class="why" id="rWhy"><span class="sk" style="display:block;height:16px;width:80%"></span></p>
     <div class="small" id="calibNote" hidden style="color:var(--sl);margin-top:6px" data-i="calib"></div>
-    <div class="small" id="syncNote" hidden style="color:var(--y);margin-top:6px">Today's sleep hasn't synced yet. Open Garmin Connect on your phone, then tap refresh.</div>
+    <div class="small" id="syncNote" hidden style="color:var(--warn);margin-top:6px">Today's sleep hasn't synced yet. Open Garmin Connect on your phone, then tap refresh.</div>
     <div id="gates"></div>
     <div class="chips"><span class="chip" data-i="body">Body<b id="pBody">--</b></span><span class="chip" data-i="wellness">Wellness<b id="pWell">--</b></span><span class="chip" data-i="load">Load<b id="pLoad">--</b></span><span class="chip" data-i="target">Effort target<b id="pTarget">--</b></span></div>
   </div>
@@ -269,7 +272,7 @@ button{cursor:pointer}
 .hm{display:grid;gap:14px}
 .hrow{display:grid;grid-template-columns:7.5em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px}
 .rng{position:relative;height:10px;background:var(--bg);border-radius:5px}
-.rng .ok{position:absolute;top:0;bottom:0;background:rgba(22,196,127,.35);border-radius:5px}
+.rng .ok{position:absolute;top:0;bottom:0;background:rgba(46,230,160,.35);border-radius:5px}
 .rng .dot{position:absolute;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--ink);border:3px solid var(--card)}
 .hrow .val{text-align:right;white-space:nowrap}
 .gsrc{font-size:12px;color:var(--mute);margin:-2px 0 8px;display:flex;align-items:center;gap:6px}.gsrc:empty{display:none}
@@ -298,7 +301,7 @@ button{cursor:pointer}
 .bar{display:grid;grid-template-columns:3.6em minmax(0,1fr) 2.8em;gap:8px;align-items:center;font-size:14px}
 .track{height:14px;background:var(--bg);border-radius:7px;overflow:hidden;position:relative}
 .fill{height:100%;background:linear-gradient(90deg,#c9542a,var(--st));border-radius:7px}
-.tgt{position:absolute;top:0;bottom:0;background:rgba(22,196,127,.28)}
+.tgt{position:absolute;top:0;bottom:0;background:rgba(46,230,160,.28)}
 .pp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 @media(max-width:480px){.pp{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
@@ -388,7 +391,7 @@ button{cursor:pointer}
 .rate .seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}.rate .seg button{min-width:40px;padding:0 10px}
 .rate .seg button[aria-pressed=true]{background:var(--st);border-color:var(--st);color:#fff}
 .accrow{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:15px;margin:6px 0}
-.danger{background:var(--r);border-color:var(--r);color:#fff}
+.danger{background:var(--bad);border-color:var(--bad);color:#fff}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap}.btnrow button{flex:1 1 160px}
 </style>
 <section data-view="coach" hidden>
@@ -855,7 +858,7 @@ function analyze(w){
   return{cls:hard<.56?0:hard<.76?1:hard<.88?2:hard<1.05?3:4,tss,secs,known,strain:strainOf(2*tss+30)};
 }
 function capSecs(a,cap){const load=-160*Math.log(1-Math.min(cap,99.5)/100)-30,tss=Math.max(10,load/2);const IF2=a.tss/(a.secs/36)||.42;return tss*36/IF2}
-const LVL={rec:[40,50,70],comp:[50,65,85],pro:[55,70,90]};   // red top, yellow top, green top
+const LVL={rec:[40,50,70],comp:[50,65,85],pro:[55,70,90]};   // purple top, blue top, green top
 const BANDS=[{c:"var(--r)",call:"Easy spin or day off"},{c:"var(--y)",call:"Steady Z2 day"},{c:"var(--g)",call:"Go hard"}];
 function setBands(){const L=LVL[P.lvl]||LVL.comp;BANDS[0].call=P.sport==="run"?"Easy run or day off":P.sport==="ride"?"Easy spin or day off":"Easy session or day off";BANDS[0].t=[0,L[0]];BANDS[0].tt=`under ${L[0]}`;BANDS[1].t=[L[0],L[1]];BANDS[1].tt=`${L[0]}–${L[1]}`;BANDS[2].t=[L[1],L[2]];BANDS[2].tt=`${L[1]}–${L[2]}`}
 setBands();
@@ -866,12 +869,12 @@ function verdict(r,a,nextA){
   const top=(r.noInt?BANDS[0].t:BANDS[r.band].t)[1];
   const swap=nextA&&nextA.a.cls<a.cls?` Or swap with ${nextA.label}'s ${CLS[nextA.a.cls].toLowerCase()} session and do this one then.`:"";
   if(r.noInt&&a.cls>=2)return{k:"no",t:"Not today",x:`Your body isn't ready for ${C} work. Go Z2 instead, ${hm(Math.min(a.secs,5400))} max, and move this session to the next green day.${swap}`};
-  if(r.band===0){if(a.cls===0)return{k:"go",t:"Good to go",x:"Red day, and this is an easy session. Keep it in Z1."};return{k:"no",t:"Not today",x:`Red day. Swap to an easy Z1 session of 45–60 min, or take the day off.${swap}`}}
+  if(r.band===0){if(a.cls===0)return{k:"go",t:"Good to go",x:"Purple day, and this is an easy session. Keep it in Z1."};return{k:"no",t:"Not today",x:`Purple day. Swap to an easy Z1 session of 45–60 min, or take the day off.${swap}`}}
   if(r.band===1){
-    if(a.cls>=3)return{k:"no",t:"Swap it",x:`Yellow day: skip the ${C} work. Go Z2 for ${hm(Math.min(a.secs,5400))} instead.${swap}`};
-    if(a.cls===2)return{k:"mod",t:"Do a shorter version",x:"Yellow day: do the session but cut the intervals by a third, and stop if it feels heavy in the warm-up."};
+    if(a.cls>=3)return{k:"no",t:"Swap it",x:`Blue day: skip the ${C} work. Go Z2 for ${hm(Math.min(a.secs,5400))} instead.${swap}`};
+    if(a.cls===2)return{k:"mod",t:"Do a shorter version",x:"Blue day: do the session but cut the intervals by a third, and stop if it feels heavy in the warm-up."};
     if(a.strain>top+2)return{k:"mod",t:"Go, but shorter",x:`This plan is about ${Math.round(a.strain)} effort; today's target is ${top} max. Do ${hm(capSecs(a,top))} instead of ${hm(a.secs)}.`};
-    return{k:"go",t:"Good to go",x:`Fits a yellow day. Planned effort about ${Math.round(a.strain)}.`};
+    return{k:"go",t:"Good to go",x:`Fits a blue day. Planned effort about ${Math.round(a.strain)}.`};
   }
   if(a.strain>top+10)return{k:"mod",t:"Go, but cap it",x:`Green day, but this plan is about ${Math.round(a.strain)} effort. Cap it around ${hm(capSecs(a,top+5))} to stay near ${top}.`};
   return{k:"go",t:"Good to go",x:a.cls>=3?"Green day: you're ready for this. If legs are dead after a 15-min warm-up, switch to Z2.":`Green day. Planned effort about ${Math.round(a.strain)}.`};
@@ -879,12 +882,22 @@ function verdict(r,a,nextA){
 
 /* ---------- drawing helpers ---------- */
 const bandCol=v=>v==null?"var(--line)":v>=67?"var(--g)":v>=34?"var(--y)":"var(--r)";
+// Fill-up gauge: a glass capsule that fills from the bottom with a gently moving liquid surface (no rings).
+let TKN=0;const RM=()=>typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 function ringSVG(pct,col,big,unit,target){
-  const r=44,c=2*Math.PI*r,o=c*(1-clamp(pct,0,1));
-  const tg=target?`<circle cx="55" cy="55" r="${r}" fill="none" stroke="rgba(22,196,127,.35)" stroke-width="10" stroke-dasharray="${c*(target[1]-target[0])} ${c}" stroke-dashoffset="${-c*target[0]}" transform="rotate(-90 55 55)"/>`:"";
-  return`<circle cx="55" cy="55" r="${r}" fill="none" stroke="#1d242e" stroke-width="10"/>${tg}<circle cx="55" cy="55" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${o}" transform="rotate(-90 55 55)" class="arc" style="--c:${c};filter:drop-shadow(0 0 5px ${col})"/><text x="55" y="${unit?60:64}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="30" fill="#eef2f6">${esc(big)}</text>${unit?`<text x="55" y="76" text-anchor="middle" font-family="Barlow,sans-serif" font-size="10" fill="#8b96a5">${esc(unit)}</text>`:""}`;
+  const id="tk"+(++TKN),p=clamp(+pct||0,0,1),X=18,Y=3,W=70,Hh=104,lvl=Y+Hh*(1-p),A=p>.03&&p<.97?2.6:0;
+  let wv=`M${X-W} ${lvl}`;for(let k=0;k<4;k++){const x0=X-W+k*W/2;wv+=` Q${x0+W/4} ${lvl+(k%2?A:-A)} ${x0+W/2} ${lvl}`}
+  wv+=` L${X+W} ${Y+Hh} L${X-W} ${Y+Hh} Z`;
+  const anim=RM()||!A?"":`<animateTransform attributeName="transform" type="translate" from="0 0" to="${W} 0" dur="3.2s" repeatCount="indefinite"/>`;
+  const side=target?`<rect x="${X+W+4}" y="${Y+Hh*(1-target[1])}" width="5" height="${Math.max(4,Hh*(target[1]-target[0]))}" rx="2.5" fill="rgba(255,255,255,.6)"/>`:"";
+  const tg=target?`<rect x="${X}" y="${Y+Hh*(1-target[1])}" width="${W}" height="${Math.max(2,Hh*(target[1]-target[0]))}" fill="rgba(255,255,255,.08)"/>`:"";
+  return`<defs><clipPath id="${id}c"><rect x="${X}" y="${Y}" width="${W}" height="${Hh}" rx="20"/></clipPath><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}"/><stop offset="1" stop-color="${col}" stop-opacity=".55"/></linearGradient></defs>`
+   +`<rect x="${X}" y="${Y}" width="${W}" height="${Hh}" rx="20" fill="#141d30"/>`
+   +`<g clip-path="url(#${id}c)">${tg}<g class="rise" style="--h:${(Hh*p).toFixed(1)}px"><path d="${wv}" fill="url(#${id}g)">${anim}</path><rect x="${X}" y="${lvl}" width="${W}" height="1.6" fill="#fff" opacity=".35"/></g><rect x="${X+7}" y="${Y+12}" width="5" height="${Hh-24}" rx="2.5" fill="#fff" opacity=".07"/></g>`
+   +`<rect x="${X+.5}" y="${Y+.5}" width="${W-1}" height="${Hh-1}" rx="19.5" fill="none" stroke="rgba(255,255,255,.14)"/>`+side
+   +`<text x="${X+W/2}" y="${unit?58:62}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="30" fill="#fff" stroke="rgba(8,12,22,.55)" stroke-width="4" paint-order="stroke">${esc(big)}</text>${unit?`<text x="${X+W/2}" y="74" text-anchor="middle" font-family="Barlow,sans-serif" font-size="10" font-weight="600" fill="#eef2f6" stroke="rgba(8,12,22,.55)" stroke-width="3" paint-order="stroke">${esc(unit)}</text>`:""}`;
 }
-const dial=(pct,col,label,sub,href,big,target)=>`<a class="dial" href="#${href}"><span class="lab">${label}</span><span class="num tv" style="color:${col}">${esc(big)}</span><span class="tm">${target?`<u style="left:${target[0]*100}%;width:${(target[1]-target[0])*100}%"></u>`:""}<i style="width:${clamp(pct,0,1)*100}%;background:${col}"></i></span><span class="sub">${esc(sub)}</span></a>`;
+const dial=(pct,col,label,sub,href,big,target)=>`<a class="dial" href="#${href}"><span class="lab">${label}</span><span class="num tv" style="color:${col}">${esc(big)}</span><span class="tm">${target?`<u style="left:${target[0]*100}%;width:${(target[1]-target[0])*100}%"></u>`:""}<i style="width:${clamp(pct,0,1)*100}%;background:linear-gradient(90deg,color-mix(in srgb,${col} 60%,transparent),${col});box-shadow:0 0 12px color-mix(in srgb,${col} 55%,transparent)"></i></span><span class="sub">${esc(sub)}</span></a>`;
 const obs={};
 function fig(id,draw){const s=$(id);if(obs[id])obs[id].disconnect();obs[id]=new ResizeObserver(()=>draw(s));obs[id].observe(s);draw(s)}
 const LK={"Recovery":"recovery","Effort":"strain","Sleep":"sleep","HRV":"hrv","7-day HRV":"hrv7","Resting HR":"rhr","Breathing":"resp","Recovered":"recmodel","Load ratio":"ratio","Efficiency":"eff","Restorative":"restor","Consistency":"consist","Sleep debt":"debt","Bedtime spread":"spread","VO2max · cycling":"vo2","VO2max · running":"vo2run","HR cross-check":"vo2hr","Acute / chronic load":"ratio","Blood oxygen":"spo2"};
@@ -953,7 +966,7 @@ function renderSleep(r){renderNeed();renderNaps();
   const L=r.last,T=r.tot+r.aw;
   $("sleepRing").innerHTML=ringSVG(r.SP,"var(--sl)",Math.round(r.SP*100)+"%","sleep score");
   $("sleepHero").innerHTML=`<div class="num" style="font-size:clamp(28px,8vw,44px);line-height:1.05">${hm(r.tot)}</div><div class="mute">asleep of ${H(r.need)} needed${napMin(today)?` · + ${H(napMin(today)/60)} nap today`:""}</div><div class="small" style="margin-top:6px">${clock(minsOf(L.sleep_start))} → ${clock(minsOf(L.sleep_end))}</div>`;
-  const seg=[["Deep",L.deep_sleep_seconds,"#3f51e6"],["REM",L.rem_sleep_seconds,"#2ad1b6"],["Light",L.light_sleep_seconds,"#c4ccff"],["Awake",r.aw,"#f0a54a"]];
+  const seg=[["Deep",L.deep_sleep_seconds,"#3f51e6"],["REM",L.rem_sleep_seconds,"#ffcf5c"],["Light",L.light_sleep_seconds,"#c4ccff"],["Awake",r.aw,"#f0a54a"]];
   $("stages").innerHTML=seg.map(([,v,c])=>`<span style="width:${(v||0)/T*100}%;background:${c}"></span>`).join("");
   $("stageLeg").innerHTML=seg.map(([n,v,c])=>`<span><i style="background:${c}"></i>${n} ${hm(v||0)}</span>`).join("");
   $("sleepGrid").innerHTML=[["Efficiency",`${Math.round(r.eff)}%`,r.eff>=90?"little time awake in bed":"time awake in bed is high"],["Restorative",`${Math.round(r.restor)}%`,"deep + REM"],
@@ -1017,7 +1030,7 @@ function renderRecovery(r){
     const X=i=>p.l+i*(W2-p.l-p.r)/Math.max(1,n.length-1),Y=v=>p.t+(hi-v)/(hi-lo)*(H-p.t-p.b);
     const bH=Y(Math.exp(r.m+0.5*r.s)),bL=Y(Math.exp(r.m-0.5*r.s));
     const avg=n.map((_,i)=>{const j=off+i;return Math.exp(mean(r.ln.slice(Math.max(0,j-6),j+1)))});
-    s.innerHTML=`<rect x="${p.l}" y="${bH}" width="${W2-p.l-p.r}" height="${bL-bH}" rx="4" fill="#16c47f" opacity=".14"/>${[lo,(lo+hi)/2,hi].map(v=>`<text x="2" y="${Y(v)+4}" font-size="11" fill="#8b96a5">${Math.round(v)}</text>`).join("")}
+    s.innerHTML=`<rect x="${p.l}" y="${bH}" width="${W2-p.l-p.r}" height="${bL-bH}" rx="4" fill="#2ee6a0" opacity=".14"/>${[lo,(lo+hi)/2,hi].map(v=>`<text x="2" y="${Y(v)+4}" font-size="11" fill="#8b96a5">${Math.round(v)}</text>`).join("")}
       <polyline fill="none" stroke="#eef2f6" stroke-width="2.5" points="${avg.map((v,i)=>X(i)+","+Y(v)).join(" ")}"/>
       ${vals.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="${i===n.length-1?5:3}" fill="${i===n.length-1?bandCol(r.body):"#8b96a5"}"/>`).join("")}
       ${W2>480?[0,Math.floor(n.length/2),n.length-1].map(i=>`<text x="${X(i)}" y="${H-5}" font-size="11" text-anchor="middle" fill="#8b96a5">${esc(n[i].date.slice(5))}</text>`).join(""):""}`});
@@ -1043,9 +1056,9 @@ function renderStrain(r){
   const B=BANDS[r.band],tg=r.noInt?BANDS[0].t:B.t;
   $("strRing").innerHTML=ringSVG(r.todayStrain/100,"var(--st)",String(Math.round(r.todayStrain)),"of 100");
   const left=tg[0]-r.todayStrain;
-  $("strHero").innerHTML=`<div class="num" style="font-size:clamp(28px,8vw,44px);line-height:1.05">${r.todayStrain>=tg[1]?"Target reached":r.todayStrain>=tg[0]?"In the zone":`${Math.round(left)} to go`}</div><div class="mute">Today's target ${r.noInt?BANDS[0].tt:B.tt}. ${r.todayStrain>=tg[1]?"Keep the rest of the day easy.":"Shaded part of the ring is your target zone."}</div>`;
+  $("strHero").innerHTML=`<div class="num" style="font-size:clamp(28px,8vw,44px);line-height:1.05">${r.todayStrain>=tg[1]?"Target reached":r.todayStrain>=tg[0]?"In the zone":`${Math.round(left)} to go`}</div><div class="mute">Today's target ${r.noInt?BANDS[0].tt:B.tt}. ${r.todayStrain>=tg[1]?"Keep the rest of the day easy.":"The marked part of the bar is your target zone."}</div>`;
   $("strRing").innerHTML=ringSVG(r.todayStrain/100,"var(--st)",String(Math.round(r.todayStrain)),"of 100",[tg[0]/100,tg[1]/100]);
-  const ta=r.acts.filter(a=>a.day===today).sort((a,b)=>a.st-b.st),zc=["#5d6b7c","#ff7a45","#16c47f","#f5c400","#ff4d4f"];
+  const ta=r.acts.filter(a=>a.day===today).sort((a,b)=>a.st-b.st),zc=["#5d6b7c","#ff6b4a","#2ee6a0","#f5c400","#ff4d4f"];
   $("acts").innerHTML=ta.length?ta.map(a=>{const z=(DATA.zones||{})[a.id],tz=z?z.reduce((s,x)=>s+(+x.secsInZone||0),0):0;
     const pace=a.src==="pace"&&a.sp?(()=>{const s=(IMP()?1609.344:1000)/a.sp;return` · ${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,"0")}/${IMP()?"mi":"km"}`})():"";
     return`<div class="act"><div class="t"><b>${esc(a.name||a.type)}</b><span class="num" style="font-size:26px;color:var(--st)">${Math.round(a.strain)}</span></div><div class="small mute">${clock(a.st.getHours()*60+a.st.getMinutes())} · ${hm(a.min*60)}${a.src==="power"?` · ${Math.round(a.np)} W weighted`:a.avg_hr_bpm?` · ${Math.round(a.avg_hr_bpm)} bpm`:""}${pace}${a.kcal?` · ${Math.round(a.kcal)} kcal`:""} · from ${a.src} · ${esc(DEMO?"sample":a.device?GNAME(a.device):"Garmin")}</div>${tz?`<div class="zones">${z.map((x,i)=>`<span style="width:${(+x.secsInZone||0)/tz*100}%;background:${zc[i]||"#888"}"></span>`).join("")}</div><div class="small mute" style="margin-top:4px">${z.map(x=>`Z${x.zoneNumber} ${hm(+x.secsInZone||0)}`).join(" · ")}</div>`:""}</div>`}).join(""):`<div class="small mute">No activities yet today.</div>`;
@@ -1075,7 +1088,7 @@ const dl=k=>new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short
   const hr=d.map(x=>hmap[x.date]||{}),nR=hr.filter(x=>x.readiness!=null).length,nW=hr.filter(x=>x.wellness!=null).length;
   const hav=k=>{const v=hr.map(x=>x[k]).filter(x=>x!=null);return v.length?mean(v):null};
   const rows=[];
-  const RL=v=>v==null?"":v>=67?" (green)":v>=34?" (yellow)":" (red)";
+  const RL=v=>v==null?"":v>=67?" (green)":v>=34?" (blue)":" (purple)";
   if(nR){CI=0;rows.push(["Readiness",hr.map(x=>col(x.readiness??null,100,bandCol(x.readiness??null),Math.round(x.readiness)+RL(x.readiness))),hav("readiness"),v=>Math.round(v)])}
   CI=0;const rec=d.map(x=>col(x.body,100,bandCol(x.body),Math.round(x.body)+"%"+RL(x.body)));
   CI=0;const eff=d.map(x=>col(x.strain,100,"var(--st)",`effort ${Math.round(x.strain)}`));
@@ -1126,7 +1139,7 @@ function renderManPlan(r){const b=$("planBody"),card=$("planCard"),L=mpList();
       if(act)return`<div class="wk"><b>${esc(name)}</b><span class="up">Done ✓</span></div><div class="small mute">${esc(act.activity_name||act.name||"Session")} · ${hm(act.min*60)} · effort ${Math.round(act.strain)}</div>`;
       const secs=m.min*60,IF=MP_IF[m.cls],tss=secs*IF*IF/36,str=m.cls===5,a={cls:str?1:m.cls,secs,tss,known:true,strain:str?strainOf(1.8*m.min+30):strainOf(2*tss+30)};
       // a later session is judged on what's left of today's effort target
-      let v=str?(ILL==="body"?{k:"no",t:"Not today",x:"You have fever or body symptoms: rest."}:r.noInt||r.band===0?{k:"mod",t:"Keep it light",x:"Low readiness: mobility or light weights only, no heavy sets or failure."}:{k:"go",t:"Good to go",x:r.band===2?"Green day: a full strength session fits.":"Yellow day: do it, but stop 2–3 reps short of failure."}):verdict(r,a,null);if(done.length&&a.strain>left+5)v={k:left<5?"no":"mod",t:left<5?"Skip it":"Go, but shorter",x:left<5?`You've already used today's effort target (${Math.round(r.todayStrain)}). Skip this one or make it a 20–30 min easy spin.`:`About ${Math.round(left)} effort left today. Do ${hm(Math.max(1200,Math.min(secs,capSecs({...a,tss:a.secs*.42/36},Math.max(20,left)))))} easy instead of ${hm(secs)}.`};
+      let v=str?(ILL==="body"?{k:"no",t:"Not today",x:"You have fever or body symptoms: rest."}:r.noInt||r.band===0?{k:"mod",t:"Keep it light",x:"Low readiness: mobility or light weights only, no heavy sets or failure."}:{k:"go",t:"Good to go",x:r.band===2?"Green day: a full strength session fits.":"Blue day: do it, but stop 2–3 reps short of failure."}):verdict(r,a,null);if(done.length&&a.strain>left+5)v={k:left<5?"no":"mod",t:left<5?"Skip it":"Go, but shorter",x:left<5?`You've already used today's effort target (${Math.round(r.todayStrain)}). Skip this one or make it a 20–30 min easy spin.`:`About ${Math.round(left)} effort left today. Do ${hm(Math.max(1200,Math.min(secs,capSecs({...a,tss:a.secs*.42/36},Math.max(20,left)))))} easy instead of ${hm(secs)}.`};
       card.classList.add(v.k);
       return`<div class="wk"><b>${esc(name)}</b><span class="small mute">${hm(secs)} · ~${Math.round(a.strain)} effort</span></div><div class="verdict" style="color:${v.k==="go"?"var(--g)":v.k==="mod"?"var(--y)":"var(--r)"}">${esc(v.t)}</div><div class="instead">${esc(v.x)}</div>`}).join('<div style="height:1px;background:var(--line);margin:12px 0"></div>')
       +`<div class="btnrow" style="margin-top:10px;gap:8px"><button type="button" class="mpEdit" style="width:auto;min-height:36px;padding:0 14px">Change</button><button type="button" class="mpAdd" style="width:auto;min-height:36px;padding:0 14px">+ Add another workout</button></div>`;return}
@@ -1227,7 +1240,7 @@ function info(k){
    body:["Body","Your Recovery score, used as 65% of Readiness (45% in your first week, when the morning check counts more; 80% if you skip the morning check).",`${Math.round(r.body)} today.`,"Improve it with consistent sleep, easy days after hard ones, and less late caffeine and alcohol."],
    wellness:["Morning check","How you feel: freshness, muscles, stress and motivation, 1–5 each. 20% of Readiness (40% in your first week); after 7 check-ins, half of it compares today with your usual answers. Research shows how athletes feel tracks training load as well as or better than many sensors.",r.well==null?"Not done today.":`${Math.round(r.well)} today.${r.lowItem?" One item was 2 or lower, so the call dropped one level.":""}`,"Do it every morning before looking at the numbers, so they don't bias you."],
    load:["Load","Whether your recent training has worn off. The lower of: how much of your recovery time from recent sessions has passed, and your acute vs chronic load balance.",`${Math.round(r.loadS)} today. ${r.rem===0?"Fully recovered from recent sessions.":`About ${Math.round(r.rem)} h of recovery left.`}`,"Low load score = save intensity for later."],
-   target:["Effort target","How much total effort fits today, based on the colour.",`Today: ${r.noInt?BANDS[0].tt:B.tt}. You're at ${Math.round(r.todayStrain)}.`,`Green ${BANDS[2].tt} · yellow ${BANDS[1].tt} · red ${BANDS[0].tt}. Stop adding effort once you reach the top.`],
+   target:["Effort target","How much total effort fits today, based on the colour.",`Today: ${r.noInt?BANDS[0].tt:B.tt}. You're at ${Math.round(r.todayStrain)}.`,`Green ${BANDS[2].tt} · blue ${BANDS[1].tt} · purple ${BANDS[0].tt}. Stop adding effort once you reach the top.`],
    sleep:["Sleep score",`How much you slept and how well. 55% is amount: hours slept vs your need (base ${H(sleepBase())} for your age, level and training, more after hard days and with sleep debt). The rest is quality: 15% efficiency (time asleep vs time in bed), 15% deep + REM sleep, 15% going to bed at your usual time.`,(()=>{const q=r.SQ||{},pc=x=>x==null?"–":Math.round(x*100)+"%";return`${Math.round(r.SP*100)}% today. Amount ${pc(q.amount)} (${H(r.tot/3600)} of ${H(r.need)}) · efficiency ${pc(q.eff)} · deep + REM ${pc(q.res)} · timing ${pc(q.tim)}.`})(),"85%+ is good. Below 70% hurts tomorrow's recovery: use the sleep planner tonight."],
    strain:["Effort","How much load you put on your body today, 0–100. Rides use power, runs use pace (if your threshold pace is set), everything else uses heart rate, plus a little for daily life. It's logarithmic: each point is harder to earn.",`${Math.round(r.todayStrain)} today, target ${r.noInt?BANDS[0].tt:B.tt}.`,"Under 45 light · 45–65 moderate · 65–85 hard · 85+ all out."],
    hrv:r.useHRV?["HRV","Heart rate variability: tiny changes in time between heartbeats overnight. Higher than your normal usually means your nervous system has recovered; lower means stress, fatigue or illness.",`${Math.round(r.hrv)} ms vs your normal ${Math.round(r.hrvBase)} ms (${sd(r.zt)}).`,"Compare only with yourself. One low night is noise; several low nights is a signal."]:["HRV","Heart rate variability. Your watch doesn't record it overnight, so Recovery uses resting HR (50%), sleep (30%), breathing (10%) and bedtime regularity (10%) instead.","Not recorded.","Scores still work, but HRV-capable watches catch fatigue a little earlier."],
@@ -1308,7 +1321,7 @@ function demoLogs(){const out={};if(!R)return out;let k=7;const rnd=()=>{k=(k*16
 function startDemo(){if(!DEMO){PSAVE=JSON.stringify(P);LOGSAVE=LOGS}CHAT=[];DEMO=true;Object.assign(P,{ftp:340,maxhr:195,kg:70});banner("");$("demoBar").hidden=false;W={fatigue:4,soreness:3,stress:4,motivation:5};ILL="none";paintQ();DATA=demoData();LOGS={};rescore();LOGS=demoLogs();renderRate();renderAcc();$("fresh").textContent="Demo data.";try{history.replaceState(null,"","#today")}catch(_){}route("today")}
 function exitDemo(){if(PSAVE){Object.assign(P,JSON.parse(PSAVE));PSAVE=null;paintProfile()}if(LOGSAVE){LOGS=LOGSAVE;LOGSAVE=null}CHAT=[];DEMO=false;$("demoBar").hidden=true;W={fatigue:0,soreness:0,stress:0,motivation:0};paintQ();DATA=null;R=null;try{history.replaceState(null,"","#today")}catch(_){}route("today");boot()}
 $("ctaDemo").addEventListener("click",startDemo);$("demoBtn2").addEventListener("click",startDemo);$("exitDemo").addEventListener("click",exitDemo);
-if(WEB){const c=$("ctaOpen");if(!WEB.signedIn()){c.textContent="Connect Garmin";c.href="/auth/garmin/start";c.addEventListener("click",e=>{e.preventDefault();c.textContent="Opening Garmin…";WEB.connect()})}if(WEB.authError){const n=document.createElement("p");n.className="small";n.style.color="var(--r)";n.textContent=WEB.authError;c.parentElement.after(n)}}
+if(WEB){const c=$("ctaOpen");if(!WEB.signedIn()){c.textContent="Connect Garmin";c.href="/auth/garmin/start";c.addEventListener("click",e=>{e.preventDefault();c.textContent="Opening Garmin…";WEB.connect()})}if(WEB.authError){const n=document.createElement("p");n.className="small";n.style.color="var(--bad)";n.textContent=WEB.authError;c.parentElement.after(n)}}
 $("phoneDials").innerHTML=dial(.92,"var(--sl)","Sleep","7.8 h","welcome","92%")+dial(.84,"var(--g)","Recovery","Ready","welcome","84%")+dial(.55,"var(--st)","Effort","target 65–85","welcome","55",[.65,.85]);
 
 /* ---------- Greenlit Age ---------- */
@@ -1367,7 +1380,7 @@ function renderAge(){
   $("agePace").innerHTML=`Aging trend <b class="num" style="font-size:20px;color:${a.pace<=0.9?"var(--g)":a.pace<=1.1?"var(--y)":"var(--r)"}">${a.pace.toFixed(1)}x</b>`;
   const f=interp(P.age,FDIS);$("ageAdj").textContent=`Age-adjusted for ${P.age}: about ${Math.round((1-f)*100)}% of deaths at your age come from accidents and other causes habits don't change, so each marker moves your age about ${Math.round(f/interp(60,FDIS)*100)}% as much as it would at 60. Fitness keeps its full strength at every age; activity matters more as you get older.`;
   $("contrib").innerHTML=a.C.slice().sort((x,y)=>x.y-y.y).map(c=>{const w=Math.abs(c.y)/4*50,left=c.y<0?50-w:50;
-    return`<div class="crow" data-i="${c.k}" role="button" tabindex="0"><div class="lab"><b>${esc(c.name)}</b><span>${esc(c.val)} · ${esc(c.note)}</span></div><div class="cbar"><span style="left:${left}%;width:${w}%;background:${c.y<0?"var(--g)":"var(--r)"}"></span></div><span class="yr ${c.y<0?"up":c.y>0.05?"dn":""}">${c.y>0?"+":""}${c.y.toFixed(1)}</span></div>`}).join("");
+    return`<div class="crow" data-i="${c.k}" role="button" tabindex="0"><div class="lab"><b>${esc(c.name)}</b><span>${esc(c.val)} · ${esc(c.note)}</span></div><div class="cbar"><span style="left:${left}%;width:${w}%;background:${c.y<0?"var(--g)":"var(--bad)"}"></span></div><span class="yr ${c.y<0?"up":c.y>0.05?"dn":""}">${c.y>0?"+":""}${c.y.toFixed(1)}</span></div>`}).join("");
 }
 
 /* ---------- weekly report ---------- */
@@ -1375,7 +1388,7 @@ function weekStats(){
   const r=R;if(!r)return null;const d=r.days.slice(-7),pd=r.days.slice(-14,-7);
   const av=(a,k)=>{const v=a.map(x=>x[k]).filter(x=>x!=null);return v.length?mean(v):null};
   const from=d[0].date,acts=r.acts.filter(a=>a.day>=from&&a.day<=today),hours=acts.reduce((s,a)=>s+a.min,0)/60;
-  const cols=d.map(x=>x.body==null?"#232a34":x.body>=67?"#16c47f":x.body>=34?"#f5c400":"#ff4d4f");
+  const cols=d.map(x=>x.body==null?"#232a34":x.body>=67?"#2ee6a0":x.body>=34?"#3cc4ff":"#7b5cff");
   const greens=d.filter(x=>x.body>=67).length,best=d.filter(x=>x.body!=null).sort((a,b)=>b.body-a.body)[0];
   const hrv=av(d,"hrv"),hrvP=av(pd,"hrv");
   let line=greens>=4?"Strong week: mostly recovered days. Room to push next week.":greens>=2?"Balanced week. Keep hard days on green mornings.":"Tough week on the body. Prioritise sleep and easy days.";
@@ -1385,9 +1398,9 @@ function weekStats(){
 const fmtD=k=>new Date(k+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"});
 function renderWeek(){
   const w=weekStats();if(!w){$("report").innerHTML='<div class="sk" style="height:360px"></div>';return}
-  $("report").innerHTML=`<div class="wk"><span style="display:flex;gap:8px;align-items:center;font:700 18px 'Barlow Condensed'">${$("deskNav")?'<svg width="20" height="20" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="none" stroke="#16c47f" stroke-width="7" stroke-dasharray="108 200" transform="rotate(-90 32 32)" stroke-linecap="round"/><circle cx="32" cy="32" r="13" fill="none" stroke="#2ad1b6" stroke-width="7" stroke-dasharray="55 200" transform="rotate(30 32 32)" stroke-linecap="round"/><circle cx="32" cy="32" r="4.5" fill="#ff7a45"/></svg>':""}GREENLIT</span><span class="mute small">${fmtD(w.from)} – ${fmtD(w.to)}</span></div>
+  $("report").innerHTML=`<div class="wk"><span style="display:flex;gap:8px;align-items:center;font:700 18px 'Barlow Condensed'">${$("deskNav")?'<svg width="20" height="20" viewBox="0 0 64 64" aria-hidden="true"><rect x="7" y="8" width="13" height="48" rx="6.5" fill="#1d2740"/><rect x="25.5" y="8" width="13" height="48" rx="6.5" fill="#1d2740"/><rect x="44" y="8" width="13" height="48" rx="6.5" fill="#1d2740"/><rect x="7" y="14" width="13" height="42" rx="6.5" fill="#2ee6a0"/><rect x="25.5" y="26" width="13" height="30" rx="6.5" fill="#ffcf5c"/><rect x="44" y="34" width="13" height="22" rx="6.5" fill="#ff6b4a"/></svg>':""}GREENLIT</span><span class="mute small">${fmtD(w.from)} – ${fmtD(w.to)}</span></div>
     <div class="num" style="font-size:34px;line-height:1.05;margin-top:12px">Your week</div>
-    <div class="rgrid">${[[w.rec==null?0:w.rec/100,bandCol(w.rec),w.rec==null?"–":Math.round(w.rec)+"%","Recovery"],[w.sp||0,"#2ad1b6",w.sp==null?"–":Math.round(w.sp*100)+"%","Sleep"],[(w.strain||0)/100,"#ff7a45",w.strain==null?"–":String(Math.round(w.strain)),"Effort"]].map(([p,c,b,l])=>dial(p,c,l,"weekly average","week",b)).join("")}</div>
+    <div class="rgrid">${[[w.rec==null?0:w.rec/100,bandCol(w.rec),w.rec==null?"–":Math.round(w.rec)+"%","Recovery"],[w.sp||0,"#ffcf5c",w.sp==null?"–":Math.round(w.sp*100)+"%","Sleep"],[(w.strain||0)/100,"#ff6b4a",w.strain==null?"–":String(Math.round(w.strain)),"Effort"]].map(([p,c,b,l])=>dial(p,c,l,"weekly average","week",b)).join("")}</div>
     <div class="small mute">Recovery by day</div><div class="dots">${w.cols.map((c,i)=>`<i style="background:${c}" title="${w.days[i].date}"></i>`).join("")}</div>
     <div class="rows" style="margin-top:14px">
       <div><span class="mute">Training</span><b>${H(w.hours)} · ${w.n} sessions</b></div>
@@ -1406,10 +1419,10 @@ async function saveReport(){
   const glow=x.createRadialGradient(250,0,0,250,0,700);glow.addColorStop(0,"rgba(43,140,255,.22)");glow.addColorStop(1,"rgba(43,140,255,0)");x.fillStyle=glow;x.fillRect(0,0,1080,700);
   const T=(t,X,Y,f,col,al)=>{x.font=f;x.fillStyle=col||"#eef2f6";x.textAlign=al||"left";x.fillText(t,X,Y)};
   const arc=(cx,cy,r,w2,a0,a1,col)=>{x.beginPath();x.arc(cx,cy,r,a0,a1);x.strokeStyle=col;x.lineWidth=w2;x.lineCap="round";x.stroke()};
-  arc(110,110,30,10,-Math.PI/2,-Math.PI/2+Math.PI*1.1,"#16c47f");arc(110,110,16,10,Math.PI/6,Math.PI/6+Math.PI*.9,"#2ad1b6");x.beginPath();x.arc(110,110,6,0,7);x.fillStyle="#ff7a45";x.fill();
+  const cap=(X,Y,w2,h2,col)=>{x.fillStyle=col;x.beginPath();x.roundRect?x.roundRect(X,Y,w2,h2,w2/2):x.rect(X,Y,w2,h2);x.fill()};[[76,"#2ee6a0",.88],[99,"#ffcf5c",.62],[122,"#ff6b4a",.46]].forEach(([X,col,f])=>{cap(X,72,18,76,"#1d2740");cap(X,72+76*(1-f),18,76*f,col)});
   T("GREENLIT",160,126,"700 46px 'Barlow Condensed'");T(`${fmtD(w.from)} – ${fmtD(w.to)}`,1000,126,"500 32px Barlow","#8b96a5","right");
   T("Your week",80,260,"700 96px 'Barlow Condensed'");T("Data: "+SRC(),80,310,"500 26px Barlow","#8b96a5");
-  const rings=[[w.rec==null?0:w.rec/100,w.rec==null?"#232a34":w.rec>=67?"#16c47f":w.rec>=34?"#f5c400":"#ff4d4f",w.rec==null?"–":Math.round(w.rec)+"%","RECOVERY"],[w.sp||0,"#2ad1b6",w.sp==null?"–":Math.round(w.sp*100)+"%","SLEEP"],[(w.strain||0)/100,"#ff7a45",w.strain==null?"–":String(Math.round(w.strain)),"EFFORT"]];
+  const rings=[[w.rec==null?0:w.rec/100,w.rec==null?"#232a34":w.rec>=67?"#2ee6a0":w.rec>=34?"#3cc4ff":"#7b5cff",w.rec==null?"–":Math.round(w.rec)+"%","RECOVERY"],[w.sp||0,"#ffcf5c",w.sp==null?"–":Math.round(w.sp*100)+"%","SLEEP"],[(w.strain||0)/100,"#ff6b4a",w.strain==null?"–":String(Math.round(w.strain)),"EFFORT"]];
   rings.forEach(([p,col,b,l],i)=>{const y=380+i*105;T(l,80,y,"700 30px Barlow","#eef2f6");T(b,1000,y,"700 64px 'Barlow Condensed'",col,"right");
     x.fillStyle="#202b42";x.beginPath();x.roundRect?x.roundRect(80,y+22,920,18,9):x.rect(80,y+22,920,18);x.fill();x.fillStyle=col;x.beginPath();x.roundRect?x.roundRect(80,y+22,920*Math.max(.01,Math.min(1,p)),18,9):x.rect(80,y+22,920*Math.max(.01,Math.min(1,p)),18);x.fill()});
   T("Recovery by day",80,740,"500 30px Barlow","#8b96a5");w.cols.forEach((col,i)=>{x.fillStyle=col;const X=80+i*(920/7);x.beginPath();x.roundRect?x.roundRect(X,765,920/7-14,22,11):x.rect(X,765,920/7-14,22);x.fill()});
@@ -1432,7 +1445,7 @@ const HITV={yes:1,partly:.5,no:0};
 const pear=(x,y)=>{const mx=mean(x),my=mean(y);let a=0,b=0,c=0;x.forEach((v,i)=>{a+=(v-mx)*(y[i]-my);b+=(v-mx)**2;c+=(y[i]-my)**2});return b&&c?a/Math.sqrt(b*c):0};
 function dayReadiness(date){
   if(R&&R.last.date===date)return{readiness:Math.round(R.score),band:R.band};
-  const h=HIST.find(x=>x.date===date);if(h&&h.readiness!=null)return{readiness:h.readiness,band:{green:2,yellow:1,red:0}[h.band]??(h.readiness>=67?2:h.readiness>=34?1:0)};
+  const h=HIST.find(x=>x.date===date);if(h&&h.readiness!=null)return{readiness:h.readiness,band:{green:2,yellow:1,blue:1,red:0,purple:0}[h.band]??(h.readiness>=67?2:h.readiness>=34?1:0)};
   const d=R&&R.days.find(x=>x.date===date);if(d&&d.body!=null)return{readiness:Math.round(d.body),band:d.body>=67?2:d.body>=34?1:0,est:true};
   return null}
 function pendingRate(){if(!R)return null;const now=new Date();
@@ -1456,7 +1469,7 @@ async function saveLogs(){if(DEMO)return;LS.set("logs",LOGS);const d=udoc("logs"
 function renderAcc(){
   const L=Object.values(LOGS).filter(x=>!x.skip&&x.hit&&x.readiness!=null),box=$("acc");
   if(L.length<8){box.innerHTML=`<div class="small mute">Rate your sessions on the Today page (10 seconds each). After 8 ratings, this shows whether your readiness really predicts how your sessions go.</div><div class="meter" style="margin-top:10px"><span style="width:${L.length/8*100}%;background:var(--st)"></span></div><div class="small mute" style="margin-top:6px">${L.length} of 8 rated</div>`;return}
-  const rows=[[2,"Green days","var(--g)"],[1,"Yellow days","var(--y)"],[0,"Red days","var(--r)"]].map(([b,l,c])=>{const s=L.filter(x=>x.band===b),v=s.length?mean(s.map(x=>HITV[x.hit]))*100:null;
+  const rows=[[2,"Green days","var(--g)"],[1,"Blue days","var(--y)"],[0,"Purple days","var(--r)"]].map(([b,l,c])=>{const s=L.filter(x=>x.band===b),v=s.length?mean(s.map(x=>HITV[x.hit]))*100:null;
     return`<div class="accrow"><span>${l} <span class="small mute">${s.length}</span></span><div class="meter"><span style="width:${v??0}%;background:${c}"></span></div><span class="num" style="font-size:20px;text-align:right">${v==null?"–":Math.round(v)+"%"}</span></div>`}).join("");
   const r=pear(L.map(x=>x.readiness),L.map(x=>HITV[x.hit]));
   const vtxt=r>=.3?"Strong link: on higher-readiness days your sessions go clearly better. Trust the call.":r>=.1?"Some link: higher readiness tends to mean better sessions. Keep rating to sharpen it.":r>-.1?"No clear link yet. Either your sessions go well whatever the score, or more ratings are needed.":"Higher readiness hasn't meant better sessions for you so far. Tell your coach (the Coach tab) how you train so it can help read your numbers.";
@@ -1471,7 +1484,7 @@ function coachCtx(){const r=R;if(!r)return null;const B=BANDS[r.band],rd=v=>v==n
   const acts=r.acts.filter(a=>a.day>=addD(today,-7)).map(a=>({date:a.day,name:a.name,type:a.type,minutes:Math.round(a.min),strain:rd(a.strain),normalizedPowerW:a.np>0?Math.round(a.np):null,avgHr:a.avg_hr_bpm||null}));
   const V=vo2(),ag=primedAge(),L=Object.values(LOGS).filter(x=>!x.skip&&x.hit).slice(-10);
   return{today,profile:{sport:P.sport,age:P.age,sex:P.sex,weightKg:P.kg,ftpW:P.ftp,maxHr:P.maxhr,thresholdPace:P.pace||null,level:P.lvl,sleepGoalH:P.gSleep,trainingGoalHPerWeek:P.gTrain},
-    readiness:{score:Math.round(r.score),colour:["red","yellow","green"][r.band],call:r.noInt&&r.band===2?"Z2 only today":B.call,strainTarget:r.noInt?BANDS[0].tt:B.tt,body:Math.round(r.body),wellness:r.well==null?null:Math.round(r.well),load:Math.round(r.loadS),hardStops:r.gates.map(g=>g[0]),trendFlags:r.flags.map(f=>f[1]),calibrating:r.calib?`${r.base} of 28 nights`:false},
+    readiness:{score:Math.round(r.score),colour:["purple","blue","green"][r.band],call:r.noInt&&r.band===2?"Z2 only today":B.call,strainTarget:r.noInt?BANDS[0].tt:B.tt,body:Math.round(r.body),wellness:r.well==null?null:Math.round(r.well),load:Math.round(r.loadS),hardStops:r.gates.map(g=>g[0]),trendFlags:r.flags.map(f=>f[1]),calibrating:r.calib?`${r.base} of 28 nights`:false},
     recovery:{hrvMs:r.hrv,hrvBaselineMs:r.hrvBase&&Math.round(r.hrvBase),hrvZ:rd(r.zt),hrv7dZ:rd(r.z7),watchHasHrv:r.useHRV,restingHr:r.rhr,restingHrBaseline:rd(r.rM),breathing:r.respT||null,breathingVsNormal:rd(r.respD),recoveryHoursLeft:Math.round(r.rem),acuteChronicLoadRatio:r.ratio,illnessWarning:["clear","watch","warning"][r.ill.level],illnessSignals:r.ill.sig.map(x=>x.t)},
     morningCheck:r.well==null?"not done":{freshness:W.fatigue,muscles:W.soreness,stressCalm:W.stress,motivation:W.motivation,illness:ILL},
     sleep:{lastNightH:rd(r.tot/3600),neededH:rd(r.need),performancePct:Math.round(r.SP*100),debtH:rd(r.debt),bedtimeSpreadMin:r.onSD==null?null:Math.round(r.onSD),plannedBedtimeTonight:$("bedTime").textContent},
@@ -1618,7 +1631,7 @@ $("pushSetBtn").addEventListener("click",async e=>{if(e.target.dataset.st==="on"
 /* ---------- first-run tour ---------- */
 const TOUR=[
  ["One number every morning","Greenlit reads your sleep, heart rate, HRV and training, compares them with your own normal, and gives you a readiness score and a clear call for today.",'<span class="num" style="font-size:72px;color:var(--g);line-height:1">83</span><span style="font:700 26px Barlow,system-ui,sans-serif">Go hard</span>'],
- ["The colours tell you what to do","Green: hard session OK. Yellow: steady or shorter. Red: easy or rest. If your body shows a hard stop (not recovered, getting sick), Greenlit overrides the score.",'<span class="pill" style="background:rgba(47,210,122,.15);color:var(--g)">Green · go</span><span class="pill" style="background:rgba(242,194,48,.15);color:var(--y)">Yellow · steady</span><span class="pill" style="background:rgba(255,90,90,.15);color:var(--r)">Red · easy</span>'],
+ ["The colours tell you what to do","Green: hard session OK. Blue: steady or shorter. Purple: easy or rest. If your body shows a hard stop (not recovered, getting sick), Greenlit overrides the score.",'<span class="pill" style="background:rgba(46,230,160,.15);color:var(--g)">Green · go</span><span class="pill" style="background:rgba(60,196,255,.15);color:var(--y)">Blue · steady</span><span class="pill" style="background:rgba(123,92,255,.18);color:var(--r)">Purple · easy</span>'],
  ["10-second morning check","Four quick taps on how you feel. It's 20% of your score (40% in your first week, while Greenlit learns your body), because how you feel catches things your watch can't.",'<span class="k">1</span><span class="k">2</span><span class="k">3</span><span class="k" style="background:var(--st);color:#1a0d05;border-color:var(--st)">4</span><span class="k">5</span>'],
  ["Rate your sessions","After a workout, say how hard it felt and whether you hit your plan. Over time Greenlit shows whether your score really predicts your good days.",'<span class="pill" style="background:var(--card2);border:1px solid var(--line)">Yes</span><span class="pill" style="background:var(--card2);border:1px solid var(--line)">Partly</span><span class="pill" style="background:var(--card2);border:1px solid var(--line)">No</span>'],
  ["Tap any title to learn more","Every score and card explains what it means and what to do with it. Your first score appears after your first night; it becomes fully personal after 4 weeks.",'<span class="num" style="font-size:40px">ⓘ</span>']];
@@ -1757,8 +1770,8 @@ function renderCalib(n){
   const got=DATA&&DATA.steps&&DATA.steps.length?"Data is arriving from your watch.":"Your watch hasn't sent data yet. Open Garmin Connect on your phone to sync.";
   const prof=!(OVER.dob||G.dob);
   $("calibCard").innerHTML=`<h2>Getting to know you</h2>
-   <div class="callrow"><span class="score num" style="color:var(--sl)">🌙</span><span class="verb">First score tomorrow morning</span></div>
-   <div style="line-height:1.9">✅ Garmin connected<br>${DATA&&DATA.steps&&DATA.steps.length?"✅":"⏳"} ${esc(got)}<br>🌙 Wear your watch to sleep tonight<br>${prof?"⬜ <a href=\"#profile\" style=\"color:var(--st)\">Add your details in Profile</a> (birthday, weight, max HR, FTP)":"✅ Profile filled in"}</div>
+   <div class="callrow"><span class="score num" style="color:var(--sl)">😴</span><span class="verb">First score tomorrow morning</span></div>
+   <div style="line-height:1.9">✅ Garmin connected<br>${DATA&&DATA.steps&&DATA.steps.length?"✅":"⏳"} ${esc(got)}<br>😴 Wear your watch to sleep tonight<br>${prof?"⬜ <a href=\"#profile\" style=\"color:var(--st)\">Add your details in Profile</a> (birthday, weight, max HR, FTP)":"✅ Profile filled in"}</div>
    <p class="small mute" style="margin:12px 0 0">Your first score arrives tomorrow morning, once your watch syncs your first night. Early scores lean on your sleep, then get more personal every night as Greenlit learns your normal (fully personal after 4 weeks). Garmin doesn't share past data with new apps, so it starts from tonight.</p>
    <div class="btnrow" style="margin-top:12px"><button type="button" id="calibDemo">See what it will look like</button></div>`;
   $("calibDemo").onclick=()=>startDemo();
@@ -1769,7 +1782,7 @@ function rescore(){$("calibCard").hidden=true;$("callCard").hidden=false;$("dial
 async function persist(r){
   if(!db||!r||DEMO)return;const V=vo2();
   const rec={date:r.last.date,readiness:Math.round(r.score),body:Math.round(r.body),wellness:r.well==null?null:Math.round(r.well),load:Math.round(r.loadS),
-    band:["red","yellow","green"][r.band],hrv:r.hrv,hrvZ:r.zt==null?null:+r.zt.toFixed(2),hrv7Z:r.z7==null?null:+r.z7.toFixed(2),illness:r.ill.level,rhr:r.rhr,sleepPerf:Math.round(r.SP*100),
+    band:["purple","blue","green"][r.band],hrv:r.hrv,hrvZ:r.zt==null?null:+r.zt.toFixed(2),hrv7Z:r.z7==null?null:+r.z7.toFixed(2),illness:r.ill.level,rhr:r.rhr,sleepPerf:Math.round(r.SP*100),
     recoveryHoursLeft:Math.round(r.rem),loadRatio:r.ratio,strain:+r.todayStrain.toFixed(1),vo2:V.ride==null?null:+V.ride.toFixed(1),gates:r.gates.map(g=>g[0]),flags:r.flags.map(f=>f[1])};
   const j=JSON.stringify(rec);if(j===lastSaved)return;lastSaved=j;
   const d=udoc("d-"+r.last.date);if(d)try{await d.set(rec)}catch(e){logErr("save_day",e)}
