@@ -447,6 +447,12 @@ export default {
         for (const u of list) { const r = await sendEmail(env, { to: u.email, subject: b.subject, title: b.title, html: b.html, text: b.text, uid: u.id, marketing: b.audience !== "all" }); r.ok ? sent++ : errors.push(r.error); await new Promise((z) => setTimeout(z, 600)); }
         return json({ recipients: list.length, sent, errors: errors.slice(0, 5) });
       }
+      if (p === "/api/admin/email-test") { // /api/admin/email-test?key=ADMIN_KEY&to=you@x : sends the welcome email and returns the result
+        if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
+        const to = url.searchParams.get("to");
+        if (!to) return json({ hasKey: !!env.RESEND_API_KEY, keyPrefix: env.RESEND_API_KEY ? String(env.RESEND_API_KEY).slice(0, 3) : null });
+        try { return json(await sendEmail(env, { to, ...welcomeEmail(null) })); } catch (x) { return json({ ok: false, threw: String(x && x.message || x) }); }
+      }
       if (p === "/api/admin/backfill") { // /api/admin/backfill?key=ADMIN_KEY&user=<id>&days=60  (or user=all)
         if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
         const who = url.searchParams.get("user"), days = Math.min(365, +url.searchParams.get("days") || 60);
@@ -493,7 +499,7 @@ export default {
             ctxRef.ctx?.waitUntil(sendEmail(env, { to: e, ...w, uid: user.id }).then(async (r) => {
               if (r.ok) await env.DB.prepare("UPDATE users SET welcome_at = ? WHERE id = ?").bind(now(), user.id).run();
               else await logFault(env, user.id, "email", "welcome_failed", r.error);
-            }));
+            }).catch((x) => logFault(env, user.id, "email", "welcome_error", String(x && (x.stack || x.message) || x))));
           }
           return json({ ok: true, email: e || null, emailUpdates: !!(e && b.updates), name: nm });
         }
