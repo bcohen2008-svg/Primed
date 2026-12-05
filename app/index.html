@@ -1515,13 +1515,14 @@ async function pushTurnOn(msgEl){msgEl.style.color="var(--mute)";msgEl.textConte
   paintPush()}
 $("pushBtn").addEventListener("click",()=>pushTurnOn($("pushMsg")));
 // History: shown when Garmin says the user hasn't allowed Historical Data and Primed doesn't have 4 weeks yet.
-function paintHist(m){const c=$("histCard");if(!c)return;const bf=m&&m.backfill,done=bf&&bf.result&&!bf.result.denied;
+const HIST_ON=false;   // Garmin's Starter tier has no history: turn on after an Enterprise upgrade
+function paintHist(m){const c=$("histCard");if(!c||!HIST_ON)return;const bf=m&&m.backfill,done=bf&&bf.result&&!bf.result.denied;
   c.hidden=!(WEB&&!DEMO&&m&&m.history===false&&!done&&(m.nights||0)<28&&!LS.get("histX"))}
 $("histX").addEventListener("click",()=>{LS.set("histX",1);$("histCard").hidden=true});
 $("histBtn").addEventListener("click",async()=>{const msg=$("histMsg");msg.style.color="var(--mute)";msg.textContent="Checking with Garmin…";
   try{await WEB.api("/api/backfill",{method:"POST"});msg.style.color="var(--sl)";msg.textContent="Loading your history. It arrives over the next few minutes: tap refresh in a bit.";setTimeout(()=>$("histCard").hidden=true,6000)}
   catch(e){msg.style.color="var(--mute)";msg.textContent=e&&e.code==="http_403"?"Garmin doesn't show it as on yet. It can take a minute after you switch it on; try again shortly.":"Couldn't reach Garmin. Try again in a minute."}});
-if(WEB&&!WEB.signedIn()){const t=$("histTip");if(t)t.hidden=false}
+if(HIST_ON&&WEB&&!WEB.signedIn()){const t=$("histTip");if(t)t.hidden=false}
 // Tap a bar in any chart to read its day and value; tap it again (or another bar) to change; tap again to go back.
 document.addEventListener("click",e=>{const b=e.target.closest(".cols span[data-tv]");if(!b)return;const c=b.parentElement,on=b.classList.contains("on");
   c.querySelectorAll("span.on").forEach(x=>x.classList.remove("on"));c.classList.toggle("sel",!on);if(!on)b.classList.add("on");
