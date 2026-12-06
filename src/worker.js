@@ -332,7 +332,7 @@ async function parsePlan(req, env, user) {
   const j = r ? await r.json().catch(() => ({})) : {};
   if (!r || !r.ok) { await logFault(env, user.id, "plan", `claude_${r ? r.status : "net"}`, String(j?.error?.message || "").slice(0, 300)); return err(502, "ai_failed", "Couldn't read that. Try again or use the buttons."); }
   const out = (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("").replace(/^```(json)?|```$/g, "").trim();
-  let plan; try { plan = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1)); } catch { return err(502, "ai_failed", "Couldn't read that. Try rephrasing."); }
+  let plan; try { plan = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1)); } catch { await logFault(env, user.id, "plan", "bad_json", `${j.stop_reason} ${JSON.stringify(j.usage || {})} ${out.slice(0, 200)}`); return err(502, "ai_failed", "Couldn't read that. Try rephrasing."); }
   const Z = ["z1", "z2", "tempo", "sweetspot", "threshold", "vo2", "anaerobic"], T = ["rest", "recovery", "endurance", "tempo", "threshold", "vo2", "strength"];
   const ws = (Array.isArray(plan.workouts) ? plan.workouts : []).slice(0, 3).filter((w) => T.includes(w.type)).map((w) => {
     const segs = (Array.isArray(w.segments) ? w.segments : []).filter((g) => Z.includes(g.zone) && +g.minutes > 0).slice(0, 200).map((g) => ({ m: Math.min(600, +g.minutes), z: g.zone }));
