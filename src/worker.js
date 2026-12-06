@@ -494,9 +494,9 @@ export default {
         if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
         if (!env.ANTHROPIC_API_KEY) return json({ hasKey: false });
         const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-          body: JSON.stringify({ model: env.COACH_MODEL || "claude-sonnet-5-5", max_tokens: 60, system: COACH_SPEC, messages: [{ role: "user", content: "In one sentence: what does an Effort of 72 mean in Greenlit, and is it Garmin's training load?" }] }) });
+          body: JSON.stringify({ model: env.COACH_MODEL || "claude-sonnet-5-5", max_tokens: 1500, system: COACH_SPEC, messages: [{ role: "user", content: "In one sentence: what does an Effort of 72 mean in Greenlit, and is it Garmin's training load?" }] }) });
         const j = await r.json().catch(() => ({}));
-        return json({ hasKey: true, status: r.status, model: j.model || null, answer: (j.content || []).map((c) => c.text || "").join(""), error: j.error?.message || null });
+        return json({ hasKey: true, status: r.status, model: j.model || null, answer: (j.content || []).map((c) => c.text || "").join(""), types: (j.content || []).map((c) => c.type), stop: j.stop_reason, usage: j.usage, error: j.error?.message || null });
       }
       if (p === "/api/admin/ping") { // /api/admin/ping?key=ADMIN_KEY : test the owner's warning notification
         if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
