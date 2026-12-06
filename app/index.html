@@ -901,13 +901,19 @@ function verdict(r,a,nextA){
   const top=(r.noInt?BANDS[0].t:BANDS[r.band].t)[1];
   const swap=nextA&&nextA.a.cls<a.cls?` Or swap with ${nextA.label}'s ${CLS[nextA.a.cls].toLowerCase()} session and do this one then.`:"";
   if(r.noInt&&a.cls>=2)return{k:"no",t:"Not today",x:`Your body isn't ready for ${C} work. Go Z2 instead, ${hm(Math.min(a.secs,5400))} max, and move this session to the next green day.${swap}`};
-  if(r.band===0){if(a.cls===0)return{k:"go",t:"Good to go",x:"Easy day, and this is an easy session. Keep it in Z1."};return{k:"no",t:"Not today",x:`Easy day. Swap to an easy Z1 session of 45–60 min, or take the day off.${swap}`}}
+  // Within 3 points of a colour line the score is a judgement call, not a verdict: no hard "no", decide from the warm-up.
+  const sc=Math.round(r.score),nearUp=(r.band===1&&sc>=64)||(r.band===0&&sc>=31),nearDn=r.band===2&&sc<=69;
+  if(r.band===0){if(a.cls===0)return{k:"go",t:"Good to go",x:"Easy day, and this is an easy session. Keep it in Z1."};
+    if(nearUp&&a.cls===1)return{k:"mod",t:"Borderline: short Z2 is OK",x:`You're ${34-sc} point${34-sc>1?"s":""} from a steady day. An easy Z2 ride of up to ${hm(Math.min(a.secs,3600))} is fine if the warm-up feels normal. Otherwise keep it Z1.`};
+    return{k:"no",t:"Not today",x:`Easy day. Swap to an easy Z1 session of 45–60 min, or take the day off.${swap}`}}
   if(r.band===1){
+    if(nearUp&&a.cls>=2)return{k:"mod",t:"Borderline: your call",x:`You're ${67-sc} point${67-sc>1?"s":""} from green, which is within the margin of error. Do the warm-up: if your legs and heart rate respond normally, do the session but drop the last interval. If it feels heavy, ride Z2 instead.`};
     if(a.cls>=3)return{k:"no",t:"Swap it",x:`Steady day: skip the ${C} work. Go Z2 for ${hm(Math.min(a.secs,5400))} instead.${swap}`};
     if(a.cls===2)return{k:"mod",t:"Do a shorter version",x:"Steady day: do the session but cut the intervals by a third, and stop if it feels heavy in the warm-up."};
-    if(a.strain>top+2)return{k:"mod",t:"Go, but shorter",x:`This plan is about ${Math.round(a.strain)} effort; today's target is ${top} max. Do ${hm(capSecs(a,top))} instead of ${hm(a.secs)}.`};
+    if(a.strain>top+5)return{k:"mod",t:"Go, but shorter",x:`This plan is about ${Math.round(a.strain)} effort; today's target is ${top} max. Do ${hm(capSecs(a,top))} instead of ${hm(a.secs)}.`};
     return{k:"go",t:"Good to go",x:`Fits a steady day. Planned effort about ${Math.round(a.strain)}.`};
   }
+  if(nearDn&&a.cls>=3)return{k:"go",t:"Good to go",x:`Green, but only just (${sc}). Do it, and if the first interval feels unusually hard, cut the session short.`};
   if(a.strain>top+10)return{k:"mod",t:"Go, but cap it",x:`Green day, but this plan is about ${Math.round(a.strain)} effort. Cap it around ${hm(capSecs(a,top+5))} to stay near ${top}.`};
   return{k:"go",t:"Good to go",x:a.cls>=3?"Green day: you're ready for this. If legs are dead after a 15-min warm-up, switch to Z2.":`Green day. Planned effort about ${Math.round(a.strain)}.`};
 }
@@ -1186,20 +1192,19 @@ function renderManPlan(r){const b=$("planBody"),card=$("planCard"),L=mpList();
     b.innerHTML=`<div class="wk"><b>${esc(MP_TYPES.find(t=>t[1]===m.cls)[0])}</b><span class="small mute">${hm(secs)} · ~${Math.round(a.strain)} effort</span></div><div class="verdict" style="color:${v.k==="go"?"var(--g)":v.k==="mod"?"var(--y)":"var(--r)"}">${esc(v.t)}</div><div class="instead">${esc(v.x)}</div><button type="button" class="mpEdit" style="width:auto;margin-top:10px;min-height:36px;padding:0 14px">Change</button>`;return}
   const d=MPDRAFT||(MPDRAFT={cls:null,min:90});
   b.innerHTML=`<div class="small mute" style="margin-bottom:8px">What's planned today? Greenlit will tell you whether to do it as planned, shorten it or swap it.</div>
-    <div style="margin-bottom:12px"><textarea id="mpDesc" rows="3" placeholder="Describe it, e.g. 2h ride: 15 min warm-up, 3×(5×1 min at 120% / 1 min easy), 4×8 min threshold, rest Z2. Tap the mic on your keyboard to say it." style="width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card2,transparent);color:inherit;resize:vertical">${esc(d.desc||"")}</textarea>
+    ${d.ai?`<div style="margin-bottom:12px"><textarea id="mpDesc" rows="3" placeholder="Describe it, e.g. 2h ride: 15 min warm-up, 3×(5×1 min at 120% / 1 min easy), 4×8 min threshold, rest Z2. Tap the mic on your keyboard to say it." style="width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card2,transparent);color:inherit;resize:vertical">${esc(d.desc||"")}</textarea>
       <button type="button" id="mpParse" style="width:100%;margin-top:6px;min-height:40px">${d.busy?"Reading…":"✨ Add from description"}</button>${d.note?`<div class="small" style="margin-top:6px;color:var(--y)">${esc(d.note)}</div>`:""}
-      <div class="small mute" style="text-align:center;margin:10px 0 2px">or pick it</div></div>
+      <div class="small mute" style="text-align:center;margin:10px 0 2px">or pick it</div></div>`:""}
     <div class="seg3" id="mpType">${MP_TYPES.map(([n,c])=>`<button type="button" data-c="${c}" aria-pressed="${d.cls===c}">${n}</button>`).join("")}</div>
     ${d.cls!=null&&d.cls>=0?`<div class="small mute" style="margin:10px 0 6px">How long in total (warm-up and cool-down included)?</div><div class="seg3" id="mpMin">${MP_MIN.map(x=>`<button type="button" data-m="${x}" aria-pressed="${d.min===x}">${hm(x*60)}</button>`).join("")}</div>`:""}
-    ${MP_SETS[d.cls]?`<div class="small mute" style="margin:12px 0 6px">Main set</div><div class="seg3" id="mpSet"><button type="button" data-s="" aria-pressed="${!d.set}">Steady, whole ride</button>${MP_SETS[d.cls].map(([n,l])=>{const st={reps:n,len:l};return`<button type="button" data-s="${n}x${l}" aria-pressed="${!!d.set&&d.set.reps===n&&d.set.len===l}">${setTxt(st)}</button>`}).join("")}</div>
-      <div class="small mute" style="margin:10px 0 6px">Or your own</div><div style="display:flex;gap:8px;align-items:center"><select id="mpReps" aria-label="Intervals">${[1,2,3,4,5,6,7,8,10,12,15,20,30].map(x=>`<option value="${x}" ${d.set&&d.set.reps===x?"selected":""}>${x}</option>`).join("")}</select><span>×</span><select id="mpLen" aria-label="Interval length">${[[.25,"15 s"],[.5,"30 s"],[1,"1 min"],[2,"2 min"],[3,"3 min"],[4,"4 min"],[5,"5 min"],[6,"6 min"],[8,"8 min"],[10,"10 min"],[12,"12 min"],[15,"15 min"],[20,"20 min"],[30,"30 min"],[40,"40 min"],[60,"60 min"]].map(([v,t])=>`<option value="${v}" ${d.set&&d.set.len===v?"selected":""}>${t}</option>`).join("")}</select><button type="button" id="mpOwn" style="width:auto;min-height:40px;padding:0 14px">Use</button></div>
-      ${d.set&&d.set.reps*d.set.len>d.min?`<div class="small" style="color:var(--y);margin-top:6px">That's ${Math.round(d.set.reps*d.set.len)} min of work: pick a longer total.</div>`:""}
-      <div class="small mute" style="margin-top:8px">Estimate: ~${Math.round(mpA({cls:d.cls,min:d.min||90,set:d.set}).strain)} effort. Your real effort from heart rate replaces it once you've trained.</div>`:""}
+
+    ${d.ai?"":`<button type="button" id="mpAi" style="width:100%;margin-top:10px;border:none;background:none;color:var(--mute);text-decoration:underline">Two sessions or a complex one? Describe it instead</button>`}
     <button type="button" class="primary" id="mpSave" style="margin-top:12px" ${d.cls==null?"disabled":""}>${d.add?"Add workout":"Check it"}</button>${L.length?`<button type="button" id="mpCancel" style="width:100%;margin-top:8px;border:none;background:none;color:var(--mute)">Cancel</button>`:""}${L.length&&!d.add?'<button type="button" id="mpClear" style="width:100%;margin-top:4px;border:none;background:none;color:var(--mute)">Nothing planned</button>':""}`}
 document.addEventListener("input",e=>{if(e.target.id==="mpDesc"&&MPDRAFT)MPDRAFT.desc=e.target.value});
 async function saveManPlan(){if(DEMO)return;const keep=addD(today,-14);Object.keys(MANPLAN).forEach(k=>{if(k<keep)delete MANPLAN[k]});LS.set("manplan",MANPLAN);const d=udoc("manplan");if(d)try{await d.set({p:MANPLAN})}catch(e){logErr("save_manplan",e)}}
 document.addEventListener("click",e=>{const t=e.target;if(!t.closest||!t.closest("#planBody"))return;
   const ty=t.closest("#mpType button"),mn=t.closest("#mpMin button"),se=t.closest("#mpSet button");
+  if(t.id==="mpAi"&&MPDRAFT){MPDRAFT.ai=true;renderPlan(R);setTimeout(()=>{const x=$("mpDesc");x&&x.focus()},50);return}
   if(t.id==="mpParse"&&MPDRAFT&&!MPDRAFT.busy){const txt=$("mpDesc").value.trim();if(!txt)return;MPDRAFT.desc=txt;MPDRAFT.busy=true;MPDRAFT.note="";renderPlan(R);
     (async()=>{try{const f=await claude.use("planParse");if(!f)throw{message:"Connect Garmin first."};const res=await f({text:txt,ftp:P.ftp,sport:P.sport});
       const CL={rest:-1,recovery:0,endurance:1,tempo:2,threshold:3,vo2:4,strength:5};
