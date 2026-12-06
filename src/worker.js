@@ -307,6 +307,41 @@ async function coach(req, env, user) {
   return json({ text });
 }
 
+/* ------------------------------------------------------------------ workout description -> structured plan (Claude) */
+const PLAN_SPEC = `Turn an athlete's description of today's planned workout (cyclist or runner, any language, possibly dictated by voice and messy) into JSON. Reply with JSON only, no prose, no code fences.
+Schema: {"workouts":[{"type":"recovery"|"endurance"|"tempo"|"threshold"|"vo2"|"strength"|"rest","title":"short title in the athlete's language, max 40 chars","totalMinutes":number,"segments":[{"minutes":number,"zone":"z1"|"z2"|"tempo"|"sweetspot"|"threshold"|"vo2"|"anaerobic"}]}],"note":"only if something was unclear, one short sentence in the athlete's language, else empty"}
+Rules:
+- Expand repeats: "4x8 min at threshold with 4 min easy" = 4 segments of 8 threshold + 4 segments of 4 z1 (drop the last rest if the description implies it).
+- Fill warm-up and cool-down as z2 (or z1 if they say easy) so segments add up to totalMinutes. If no total is given, use the sum plus 15 min warm-up and 10 min cool-down.
+- 30/30s, 40/20s etc.: work part = vo2 (or anaerobic if 30 s or less at "all out"/sprints), rest part z1.
+- Zones by %FTP or effort: z1 <55%, z2 56-75%, tempo 76-87%, sweetspot 88-94%, threshold 95-105%, vo2 106-120%, anaerobic >120% or sprints. RPE/HR words map the same way.
+- "type" is the hardest zone with meaningful time (sweetspot counts as threshold; anaerobic as vo2). Gym/weights = strength with one segment of z1 for its length.
+- Two separate sessions (e.g. morning ride + evening gym) = two workouts.
+- Never invent intervals the athlete didn't describe. If it's impossible to understand, return {"workouts":[],"note":"..."}.`;
+async function parsePlan(req, env, user) {
+  if (!env.ANTHROPIC_API_KEY) return err(503, "coach_off", "This needs the coach switched on.");
+  const b = await req.json().catch(() => ({})), text = String(b.text || "").trim().slice(0, 2000);
+  if (!text) return err(400, "bad_request", "Describe the workout first.");
+  const day = ymd(now()), key = "coach-usage";
+  const u = await env.DB.prepare("SELECT json FROM app_state WHERE user_id = ? AND key = ?").bind(user.id, key).first();
+  const used = u ? JSON.parse(u.json) : {}; const n = used.day === day ? used.n : 0;
+  if (n >= COACH_PER_DAY) return err(429, "rate_limited", "That's enough AI requests for today. Use the buttons instead.");
+  await env.DB.prepare("INSERT INTO app_state (user_id, key, json, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, key) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at").bind(user.id, key, JSON.stringify({ day, n: n + 1 }), now()).run();
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: env.COACH_MODEL || "claude-sonnet-5-5", max_tokens: 3000, system: PLAN_SPEC, messages: [{ role: "user", content: `FTP: ${b.ftp || "unknown"} W. Sport: ${b.sport || "unknown"}.\nWorkout: ${text}` }] }) }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) : {};
+  if (!r || !r.ok) { await logFault(env, user.id, "plan", `claude_${r ? r.status : "net"}`, String(j?.error?.message || "").slice(0, 300)); return err(502, "ai_failed", "Couldn't read that. Try again or use the buttons."); }
+  const out = (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("").replace(/^```(json)?|```$/g, "").trim();
+  let plan; try { plan = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1)); } catch { return err(502, "ai_failed", "Couldn't read that. Try rephrasing."); }
+  const Z = ["z1", "z2", "tempo", "sweetspot", "threshold", "vo2", "anaerobic"], T = ["rest", "recovery", "endurance", "tempo", "threshold", "vo2", "strength"];
+  const ws = (Array.isArray(plan.workouts) ? plan.workouts : []).slice(0, 3).filter((w) => T.includes(w.type)).map((w) => {
+    const segs = (Array.isArray(w.segments) ? w.segments : []).filter((g) => Z.includes(g.zone) && +g.minutes > 0).slice(0, 200).map((g) => ({ m: Math.min(600, +g.minutes), z: g.zone }));
+    const tot = Math.round(Math.min(600, +w.totalMinutes || segs.reduce((a, g) => a + g.m, 0)));
+    return { type: w.type, title: String(w.title || "").slice(0, 40), min: tot, segs };
+  });
+  return json({ workouts: ws, note: String(plan.note || "").slice(0, 200) });
+}
+
 /* ------------------------------------------------------------------ data shaping (same shape as the Garmin connector) */
 async function rows(env, uid, kind, fromDay, toDay) {
   const r = await env.DB.prepare("SELECT json FROM garmin_data WHERE user_id = ? AND kind = ? AND day >= ? AND day <= ? ORDER BY day").bind(uid, kind, fromDay, toDay).all();
@@ -498,6 +533,10 @@ export default {
         const j = await r.json().catch(() => ({}));
         return json({ hasKey: true, status: r.status, model: j.model || null, answer: (j.content || []).map((c) => c.text || "").join(""), types: (j.content || []).map((c) => c.type), stop: j.stop_reason, usage: j.usage, error: j.error?.message || null });
       }
+      if (p === "/api/admin/plantest") {
+        if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
+        return parsePlan(new Request("https://internal/", { method: "POST", body: JSON.stringify({ text: url.searchParams.get("text") || "", ftp: 357, sport: "ride" }) }), env, { id: "admin" });
+      }
       if (p === "/api/admin/ping") { // /api/admin/ping?key=ADMIN_KEY : test the owner's warning notification
         if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
         return json(await pingOwner(env, "⚠️ Greenlit: no Garmin data", "Test warning: this is what you'll get if Garmin stops sending data for 4 hours."));
@@ -565,6 +604,7 @@ export default {
           return json({ ok: true });
         }
         if (p === "/api/coach" && m === "POST") return coach(req, env, user);
+        if (p === "/api/plan/parse" && m === "POST") return parsePlan(req, env, user);
         if (p === "/api/me/email" && m === "POST") { // optional email: account notices, and product updates only if opted in
           const b = await req.json().catch(() => ({})), e = String(b.email || "").trim().toLowerCase().slice(0, 200);
           if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return err(400, "bad_email", "That email doesn't look right.");

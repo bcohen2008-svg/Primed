@@ -56,6 +56,8 @@
     try { const r = await api("/api/coach", { method: "POST", body: JSON.stringify({ messages }), signal: opt.signal }); if (opt.onText) opt.onText({ text: r.text }); return { text: r.text }; }
     catch (e) { if (e && e.code === "http_429") throw { code: "rate_limited", text: e.message }; if (e && e.name === "AbortError") throw { code: "aborted" }; throw { code: e.code || "error", text: e.message }; }
   };
+  // Describe a workout in words (typed or dictated) -> structured plan.
+  const planParse = async (body) => api("/api/plan/parse", { method: "POST", body: JSON.stringify(body) });
   // Morning notification (web push). iPhone needs iOS 16.4+ and the home-screen app.
   const pushOK = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const u8 = (b) => { b = b.replace(/-/g, "+").replace(/_/g, "/"); while (b.length % 4) b += "="; return Uint8Array.from(atob(b), (c) => c.charCodeAt(0)); };
@@ -117,5 +119,5 @@
   addEventListener("focus", claim);
   Object.assign(web, { checkUpdate, pushState, pushOn, pushOff, api, me, signedIn: () => !!tok(), connect, claim, standalone, isIOS, install, canPrompt: () => !!deferred });
   window.PRIMED_WEB = web;
-  window.claude = { use: async (n) => { if (n === "downloads") return downloads; if (!tok()) return null; return { mcp, db, user, sample }[n] || null; } };
+  window.claude = { use: async (n) => { if (n === "downloads") return downloads; if (!tok()) return null; return { mcp, db, user, sample, planParse }[n] || null; } };
 })();

@@ -1155,11 +1155,14 @@ let MPDRAFT=null;
 // Main sets: the hard part of a session decides its effort much more than total time.
 const MP_WIF={2:.86,3:.98,4:1.12},MP_SETS={2:[[1,60],[2,30],[3,20],[2,20]],3:[[2,20],[3,15],[4,10],[5,8],[3,12]],4:[[5,4],[6,3],[4,5],[8,2],[20,.5]]};
 const setTxt=st=>st?`${st.reps}×${st.len<1?Math.round(st.len*60)+" s":st.len+" min"}${st.len<1?" on/off":""}`:"";
-function mpA(m){const secs=m.min*60;if(m.cls===5)return{cls:1,secs,tss:secs*.36/36,known:true,strain:strainOf(1.8*m.min+30)};
+const ZIF={z1:.5,z2:.68,tempo:.83,sweetspot:.91,threshold:.98,vo2:1.12,anaerobic:1.25};
+function mpA(m){const secs=m.min*60;
+  if(m.segs&&m.segs.length&&m.cls!==5){const segSec=m.segs.reduce((a,g)=>a+g.m*60,0),extra=Math.max(0,secs-segSec);const tss=(m.segs.reduce((a,g)=>a+g.m*60*(ZIF[g.z]||.65)**2,0)+extra*.65**2)/36;return{cls:m.cls,secs:Math.max(secs,segSec),tss,known:true,strain:strainOf(2*tss+30)}}
+  if(m.cls===5)return{cls:1,secs,tss:secs*.36/36,known:true,strain:strainOf(1.8*m.min+30)};
   let tss;if(m.set&&MP_WIF[m.cls]){const work=Math.min(secs,m.set.reps*m.set.len*60*(m.set.len<1?1:1)),rest=secs-work;tss=(work*MP_WIF[m.cls]**2+rest*.65**2)/36}
   else tss=secs*MP_IF[m.cls]**2/36;
   return{cls:m.cls,secs,tss,known:true,strain:strainOf(2*tss+30)}}
-const mpName=m=>MP_TYPES.find(t=>t[1]===m.cls)[0]+(m.set?` · ${setTxt(m.set)}`:m.cls>=2&&m.cls<=4?" · steady":"");
+const mpName=m=>m.title?m.title:MP_TYPES.find(t=>t[1]===m.cls)[0]+(m.set?` · ${setTxt(m.set)}`:m.cls>=2&&m.cls<=4?" · steady":"");
 const mpList=()=>{const v=MANPLAN[today];return v==null?[]:Array.isArray(v)?v:[v]};
 function renderManPlan(r){const b=$("planBody"),card=$("planCard"),L=mpList();
   // today's real sessions (15+ min), in order: the 1st planned session is done once the 1st activity exists, and so on
@@ -1183,6 +1186,9 @@ function renderManPlan(r){const b=$("planBody"),card=$("planCard"),L=mpList();
     b.innerHTML=`<div class="wk"><b>${esc(MP_TYPES.find(t=>t[1]===m.cls)[0])}</b><span class="small mute">${hm(secs)} · ~${Math.round(a.strain)} effort</span></div><div class="verdict" style="color:${v.k==="go"?"var(--g)":v.k==="mod"?"var(--y)":"var(--r)"}">${esc(v.t)}</div><div class="instead">${esc(v.x)}</div><button type="button" class="mpEdit" style="width:auto;margin-top:10px;min-height:36px;padding:0 14px">Change</button>`;return}
   const d=MPDRAFT||(MPDRAFT={cls:null,min:90});
   b.innerHTML=`<div class="small mute" style="margin-bottom:8px">What's planned today? Greenlit will tell you whether to do it as planned, shorten it or swap it.</div>
+    <div style="margin-bottom:12px"><textarea id="mpDesc" rows="3" placeholder="Describe it, e.g. 2h ride: 15 min warm-up, 3×(5×1 min at 120% / 1 min easy), 4×8 min threshold, rest Z2. Tap the mic on your keyboard to say it." style="width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card2,transparent);color:inherit;resize:vertical">${esc(d.desc||"")}</textarea>
+      <button type="button" id="mpParse" style="width:100%;margin-top:6px;min-height:40px">${d.busy?"Reading…":"✨ Add from description"}</button>${d.note?`<div class="small" style="margin-top:6px;color:var(--y)">${esc(d.note)}</div>`:""}
+      <div class="small mute" style="text-align:center;margin:10px 0 2px">or pick it</div></div>
     <div class="seg3" id="mpType">${MP_TYPES.map(([n,c])=>`<button type="button" data-c="${c}" aria-pressed="${d.cls===c}">${n}</button>`).join("")}</div>
     ${d.cls!=null&&d.cls>=0?`<div class="small mute" style="margin:10px 0 6px">How long in total (warm-up and cool-down included)?</div><div class="seg3" id="mpMin">${MP_MIN.map(x=>`<button type="button" data-m="${x}" aria-pressed="${d.min===x}">${hm(x*60)}</button>`).join("")}</div>`:""}
     ${MP_SETS[d.cls]?`<div class="small mute" style="margin:12px 0 6px">Main set</div><div class="seg3" id="mpSet"><button type="button" data-s="" aria-pressed="${!d.set}">Steady, whole ride</button>${MP_SETS[d.cls].map(([n,l])=>{const st={reps:n,len:l};return`<button type="button" data-s="${n}x${l}" aria-pressed="${!!d.set&&d.set.reps===n&&d.set.len===l}">${setTxt(st)}</button>`}).join("")}</div>
@@ -1190,9 +1196,18 @@ function renderManPlan(r){const b=$("planBody"),card=$("planCard"),L=mpList();
       ${d.set&&d.set.reps*d.set.len>d.min?`<div class="small" style="color:var(--y);margin-top:6px">That's ${Math.round(d.set.reps*d.set.len)} min of work: pick a longer total.</div>`:""}
       <div class="small mute" style="margin-top:8px">Estimate: ~${Math.round(mpA({cls:d.cls,min:d.min||90,set:d.set}).strain)} effort. Your real effort from heart rate replaces it once you've trained.</div>`:""}
     <button type="button" class="primary" id="mpSave" style="margin-top:12px" ${d.cls==null?"disabled":""}>${d.add?"Add workout":"Check it"}</button>${L.length?`<button type="button" id="mpCancel" style="width:100%;margin-top:8px;border:none;background:none;color:var(--mute)">Cancel</button>`:""}${L.length&&!d.add?'<button type="button" id="mpClear" style="width:100%;margin-top:4px;border:none;background:none;color:var(--mute)">Nothing planned</button>':""}`}
+document.addEventListener("input",e=>{if(e.target.id==="mpDesc"&&MPDRAFT)MPDRAFT.desc=e.target.value});
 async function saveManPlan(){if(DEMO)return;const keep=addD(today,-14);Object.keys(MANPLAN).forEach(k=>{if(k<keep)delete MANPLAN[k]});LS.set("manplan",MANPLAN);const d=udoc("manplan");if(d)try{await d.set({p:MANPLAN})}catch(e){logErr("save_manplan",e)}}
 document.addEventListener("click",e=>{const t=e.target;if(!t.closest||!t.closest("#planBody"))return;
   const ty=t.closest("#mpType button"),mn=t.closest("#mpMin button"),se=t.closest("#mpSet button");
+  if(t.id==="mpParse"&&MPDRAFT&&!MPDRAFT.busy){const txt=$("mpDesc").value.trim();if(!txt)return;MPDRAFT.desc=txt;MPDRAFT.busy=true;MPDRAFT.note="";renderPlan(R);
+    (async()=>{try{const f=await claude.use("planParse");if(!f)throw{message:"Connect Garmin first."};const res=await f({text:txt,ftp:P.ftp,sport:P.sport});
+      const CL={rest:-1,recovery:0,endurance:1,tempo:2,threshold:3,vo2:4,strength:5};
+      const ws=(res.workouts||[]).map(w=>({cls:CL[w.type],min:w.min||60,title:w.title||null,segs:w.segs&&w.segs.length?w.segs:null,desc:txt})).filter(w=>w.cls!=null);
+      if(!ws.length){MPDRAFT.busy=false;MPDRAFT.note=res.note||"Couldn't understand that. Try again or pick it below.";renderPlan(R);return}
+      const L=mpList().slice();if(MPDRAFT.add)L.push(...ws);else if(MPDRAFT.edit!=null&&MPDRAFT.edit>=0)L.splice(MPDRAFT.edit,1,...ws);else L.splice(0,L.length,...ws);
+      MANPLAN[today]=L;MPDRAFT=null;saveManPlan();renderPlan(R);}
+    catch(e){MPDRAFT.busy=false;MPDRAFT.note=(e&&e.message)||"Couldn't read that. Try again.";renderPlan(R)}})();return}
   if(se&&MPDRAFT){const v=se.dataset.s;MPDRAFT.set=v?{reps:+v.split("x")[0],len:+v.split("x")[1]}:null;renderPlan(R);return}
   if(t.id==="mpOwn"&&MPDRAFT){MPDRAFT.set={reps:+$("mpReps").value,len:+$("mpLen").value};renderPlan(R);return}
   if(t.closest(".mpEdit")){const L=mpList(),last=L[L.length-1]||{};MPDRAFT={cls:last.cls,min:last.min||90,set:last.set||null,edit:L.length-1};renderPlan(R);return}
@@ -1200,7 +1215,7 @@ document.addEventListener("click",e=>{const t=e.target;if(!t.closest||!t.closest
   if(t.id==="mpCancel"){MPDRAFT=null;renderPlan(R);return}
   if(ty){MPDRAFT=MPDRAFT||{min:90};MPDRAFT.cls=+ty.dataset.c;if(!MP_SETS[MPDRAFT.cls])MPDRAFT.set=null;renderPlan(R);return}
   if(mn){MPDRAFT.min=+mn.dataset.m;renderPlan(R);return}
-  if(t.id==="mpSave"&&MPDRAFT&&MPDRAFT.cls!=null){const L=mpList().slice(),it={cls:MPDRAFT.cls,min:Math.max(MPDRAFT.min||90,MPDRAFT.set?Math.ceil(MPDRAFT.set.reps*MPDRAFT.set.len/15)*15:0)};if(MPDRAFT.set&&MP_SETS[it.cls])it.set=MPDRAFT.set;
+  if(t.id==="mpSave"&&MPDRAFT&&MPDRAFT.cls!=null){const L=mpList().slice(),it={cls:MPDRAFT.cls,min:Math.max(MPDRAFT.min||90,MPDRAFT.set?Math.ceil(MPDRAFT.set.reps*MPDRAFT.set.len/15)*15:0)};if(MPDRAFT.set&&MP_SETS[it.cls])it.set=MPDRAFT.set;MPDRAFT.desc=null;
     if(MPDRAFT.add)L.push(it);else if(MPDRAFT.edit!=null&&MPDRAFT.edit>=0)L[MPDRAFT.edit]=it;else L.splice(0,L.length,it);
     MANPLAN[today]=L;MPDRAFT=null;saveManPlan();renderPlan(R);return}
   if(t.id==="mpClear"){delete MANPLAN[today];MPDRAFT=null;saveManPlan();renderPlan(R)}});
@@ -1531,7 +1546,7 @@ function coachCtx(){const r=R;if(!r)return null;const B=BANDS[r.band],rd=v=>v==n
     lastNight:(()=>{const L=r.last||{},m=v=>v==null?null:Math.round(v/60),t=ms=>ms?new Date(ms).toTimeString().slice(0,5):null;return{date:L.date,bed:t(L.sleep_start),wake:t(L.sleep_end),asleepH:rd((L.sleep_seconds||0)/3600),deepMin:m(L.deep_sleep_seconds),remMin:m(L.rem_sleep_seconds),lightMin:m(L.light_sleep_seconds),awakeMin:m(L.awake_seconds),garminSleepScore:L.sleep_score??null,hrvMs:L.avg_overnight_hrv??r.hrv,restingHr:L.resting_heart_rate_bpm??r.rhr}})(),
     hrvVsBaselinePct:r.hrv&&r.hrvBase?Math.round((r.hrv/r.hrvBase-1)*100):null,restingHrVsBaselineBpm:r.rhr!=null&&r.rM!=null?rd(r.rhr-r.rM):null,
     lastNightTags:TAGS[r.last.date]||{},napsToday:(typeof napList==="function"?napList(today):[]).map(n=>({minutes:Math.round(n.min||n.minutes||0),start:n.start||null,source:n.src})),
-    plannedByHandToday:mpList().map(m=>({type:(MP_TYPES.find(x=>x[1]===m.cls)||["?"])[0],totalMinutes:m.min,mainSet:m.set?setTxt(m.set):(m.cls>=2&&m.cls<=4?"steady whole session":null),estimatedEffort:m.cls>=0?Math.round(mpA(m).strain):null})),
+    plannedByHandToday:mpList().map(m=>({type:(MP_TYPES.find(x=>x[1]===m.cls)||["?"])[0],totalMinutes:m.min,mainSet:m.desc||(m.set?setTxt(m.set):(m.cls>=2&&m.cls<=4?"steady whole session":null)),title:m.title||null,estimatedEffort:m.cls>=0?Math.round(mpA(m).strain):null})),
     last7daysTotals:(()=>{const w=r.acts.filter(a=>a.day>addD(today,-7));return{sessions:w.length,hours:rd(w.reduce((x,a)=>x+a.min,0)/60)}})(),
     recentSessions:acts,planned:Pl,vo2max:{cycling:rd(V.ride),running:rd(V.run)},primedAge:ag?rd(ag.age):null,recentSessionRatings:L}}
 function chatPaint(){
