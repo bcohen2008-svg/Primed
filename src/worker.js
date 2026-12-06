@@ -241,9 +241,10 @@ async function pingUser(env, uid, msg, day) {
   }
   return { devices: subs.length, sent, errors };
 }
+const OWNER_ID = "ea1af902-ddd3-4d19-96ff-ca7d36f0ae71"; // Boaz
 // Push a warning straight to the owner's phone(s).
 async function pingOwner(env, title, body) {
-  const o = env.OWNER_GARMIN_ID ? await env.DB.prepare("SELECT id FROM users WHERE garmin_user_id = ?").bind(env.OWNER_GARMIN_ID).first() : null;
+  const o = (env.OWNER_GARMIN_ID ? await env.DB.prepare("SELECT id FROM users WHERE garmin_user_id = ?").bind(env.OWNER_GARMIN_ID).first() : null) || { id: OWNER_ID };
   return o ? pingUser(env, o.id, { title, body, url: "/#today" }) : { devices: 0, sent: 0, errors: ["no owner"] };
 }
 async function morningPings(env, slept) {
