@@ -3,6 +3,7 @@ main = "src/worker.js"
 compatibility_date = "2026-11-01"
 
 # Custom domain (bought on Cloudflare): the app and API answer on getgreenlit.net and www.getgreenlit.net.
+workers_dev = true   # keep the old address alive: Garmin pushes data to it
 routes = [
   { pattern = "getgreenlit.net", custom_domain = true },
   { pattern = "www.getgreenlit.net", custom_domain = true }
