@@ -566,7 +566,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 </nav>
 
 <script>
-window.PRIMED_BUILD="4cb6203851";
+window.PRIMED_BUILD="42776e6c65";
 // Web shim: lets the same Greenlit app run on its own site. Inside Claude, window.claude already exists and this does nothing.
 (function () {
   if (window.claude) return;
@@ -1646,6 +1646,11 @@ function coachCtx(){const r=R;if(!r)return null;const B=BANDS[r.band],rd=v=>v==n
     morningCheck:r.well==null?"not done":{freshness:W.fatigue,muscles:W.soreness,stressCalm:W.stress,motivation:W.motivation,illness:ILL},
     sleep:{lastNightH:rd(r.tot/3600),neededH:rd(r.need),performancePct:Math.round(r.SP*100),debtH:rd(r.debt),bedtimeSpreadMin:r.onSD==null?null:Math.round(r.onSD),plannedBedtimeTonight:$("bedTime").textContent},
     strainToday:rd(r.todayStrain),last14days:r.days.slice(-14).map(d=>({date:d.date,recoveryPct:d.body==null?null:Math.round(d.body),strain:rd(d.strain),sleepH:rd(d.sleep)})),
+    lastNight:(()=>{const L=r.last||{},m=v=>v==null?null:Math.round(v/60),t=ms=>ms?new Date(ms).toTimeString().slice(0,5):null;return{date:L.date,bed:t(L.sleep_start),wake:t(L.sleep_end),asleepH:rd((L.sleep_seconds||0)/3600),deepMin:m(L.deep_sleep_seconds),remMin:m(L.rem_sleep_seconds),lightMin:m(L.light_sleep_seconds),awakeMin:m(L.awake_seconds),garminSleepScore:L.sleep_score??null,hrvMs:L.avg_overnight_hrv??r.hrv,restingHr:L.resting_heart_rate_bpm??r.rhr}})(),
+    hrvVsBaselinePct:r.hrv&&r.hrvBase?Math.round((r.hrv/r.hrvBase-1)*100):null,restingHrVsBaselineBpm:r.rhr!=null&&r.rM!=null?rd(r.rhr-r.rM):null,
+    lastNightTags:TAGS[r.last.date]||{},napsToday:(typeof napList==="function"?napList(today):[]).map(n=>({minutes:Math.round(n.min||n.minutes||0),start:n.start||null,source:n.src})),
+    plannedByHandToday:(MANPLAN[today]||[]).map(m=>({type:(MP_TYPES.find(x=>x[1]===m.cls)||["?"])[0],minutes:m.min})),
+    last7daysTotals:(()=>{const w=r.acts.filter(a=>a.day>addD(today,-7));return{sessions:w.length,hours:rd(w.reduce((x,a)=>x+a.min,0)/60)}})(),
     recentSessions:acts,planned:Pl,vo2max:{cycling:rd(V.ride),running:rd(V.run)},primedAge:ag?rd(ag.age):null,recentSessionRatings:L}}
 function chatPaint(){
   const box=$("chat");box.innerHTML="";
@@ -1662,7 +1667,7 @@ async function coachAsk(q){
   COACH_BUSY=true;$("askB").disabled=true;
   const hist=CHAT.filter(m=>!m.wait&&!m.err).slice(-8);
   CHAT.push({role:"user",content:q});const ans={role:"assistant",content:"Thinking…",wait:true};CHAT.push(ans);chatPaint();
-  const sys=`You are the coach inside Greenlit, a training-readiness app for cyclists and runners. Greenlit's own engine already decided today's colour, call and effort target (effort is on a 0–100 scale); explain and apply them, don't overrule a hard stop. Use only the athlete's data below plus sound sports-science knowledge. Be specific with their numbers, practical and brief: 2–5 short sentences or a few short lines, plain text, no markdown, no headings. If something sounds medical (chest pain, fainting, fever, injury), say to stop and see a doctor. If the data doesn't answer the question, say so.\n\nATHLETE DATA (JSON):\n${JSON.stringify(coachCtx())}`;
+  const sys=(WEB?"":"You are the coach inside Greenlit, a training-readiness app. Greenlit's engine already decided today's colour, call and effort target (0–100); explain and apply them, never overrule a hard stop. Use only the data below plus sound sports science, quote real numbers, be brief, plain text. If the data doesn't answer it, say so.\n\n")+`ATHLETE DATA (JSON, today is ${today}, local time ${new Date().toTimeString().slice(0,5)}):\n${JSON.stringify(coachCtx())}`;
   const msgs=hist.length?[{role:"user",content:sys+"\n\nQuestion: "+hist[0].content},...hist.slice(1),{role:"user",content:q}]:[{role:"user",content:sys+"\n\nQuestion: "+q}];
   if(msgs.length>1&&msgs[1].role==="user")msgs.splice(1,0,{role:"assistant",content:"OK."});
   COACH_AB=new AbortController();

@@ -254,24 +254,55 @@ async function morningPings(env, slept) {
   }
 }
 
-/* ------------------------------------------------------------------ AI coach (Cloudflare Workers AI, no API key) */
-const COACH_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast", COACH_PER_DAY = 40;
+/* ------------------------------------------------------------------ AI coach (Claude when ANTHROPIC_API_KEY is set; Workers AI fallback) */
+const COACH_FALLBACK = "@cf/meta/llama-3.3-70b-instruct-fp8-fast", COACH_PER_DAY = 25;
+const COACH_SPEC = `You are the coach inside Greenlit, a training-readiness app for cyclists and runners that reads Garmin data. You talk to the athlete directly, like an experienced endurance coach and sports scientist who knows this app inside out.
+
+HOW GREENLIT WORKS (use these definitions exactly; never confuse them with Garmin's own scores):
+- Readiness (0-100), set once each morning and fixed for the day: (0.85-w)*Recovery + w*MorningCheck + 0.15*Load. w is 0.40 in the first week and eases to 0.20 by 28 nights. Without a morning check: 0.80*Recovery + 0.20*Load.
+- Colour bands from Readiness: 67+ green "Go hard"; 34-66 "Steady Z2 day"; under 34 "Easy spin/run or day off". A hard stop (listed in hardStops) overrides the colour and caps the day at easy. Never tell the athlete to train hard when there is a hard stop.
+- Recovery (1-99%): from overnight HRV vs the athlete's own 28-night baseline (today and the 7-day average, about 55%), resting HR vs baseline (about 20%, higher is worse), breathing rate (5%), sleep score (15%) and bedtime regularity (5%). Body signals count less while the baseline is short (calibrating).
+- hrvZ / hrv7dZ: how many standard deviations today's / the 7-day HRV is from the athlete's normal. About -0.5 to +0.5 is normal; -1 or lower is clearly low.
+- Effort (0-100): today's training load from heart rate (Banister TRIMP), shown as 100*(1-e^(-TRIMP/160)). It is NOT Garmin's training load or Training Effect. Each colour has an effort target range (strainTarget). Effort past the top of the target = "Done for today".
+- Sleep score (%): 55% amount vs need, 15% efficiency, 15% deep+REM share, 15% bedtime timing vs the 7-night median. Sleep need = base + extra after hard days + paying back debt. Naps count toward sleep but with diminishing credit.
+- Load: acute (7-day) vs chronic (28-day) training balance. Ratio about 0.8-1.3 is the sweet spot; above 1.5 is a spike.
+- Morning check: 4 questions 1-5 (freshness, muscles, stress/calm, motivation) plus illness. After 7 check-ins it is also compared with the athlete's usual answers.
+- lastNightTags: optional things the athlete logged (alcohol with drinks, late meal, caffeine, late training, travel, heat, stress, sick). They explain the numbers; they never change the score.
+- Planned sessions come from the athlete entering them by hand in Greenlit (Garmin does not share its calendar).
+
+HOW TO ANSWER:
+1. Answer the actual question first, in the first sentence.
+2. Ground every claim in the ATHLETE DATA. Quote the real numbers with units (ms, bpm, h, W, %). Never invent a number, session, date or trend that is not in the data. If the data is missing or doesn't answer it, say so plainly and say what would.
+3. Reason before you answer: check the numbers against the definitions above (e.g. a low hrvZ with a high resting HR means poor recovery even if the athlete feels fine). Don't contradict Greenlit's call; explain it. If you think the call is too cautious, say what would change it.
+4. Be concrete about training: zones, durations, power (from FTP) or HR (from max HR), and what to do instead if today's plan doesn't fit. Use standard zones: Z1 under 55% FTP, Z2 56-75%, tempo 76-90%, threshold 91-105%, VO2 106-120%.
+5. Be brief: 2-6 short sentences or a few short lines. Plain text, no markdown, no headings, no bullet symbols other than "-".
+6. Medical red flags (chest pain, fainting, fever, injury, unusual breathlessness): tell them to stop and see a doctor. You are not a doctor.
+7. Reply in the language the athlete writes in.`;
 async function coach(req, env, user) {
-  if (!env.AI) return err(503, "coach_off", "The coach isn't switched on yet.");
+  if (!env.ANTHROPIC_API_KEY && !env.AI) return err(503, "coach_off", "The coach isn't switched on yet.");
   const day = ymd(now()), key = "coach-usage";
   const u = await env.DB.prepare("SELECT json FROM app_state WHERE user_id = ? AND key = ?").bind(user.id, key).first();
   const used = u ? JSON.parse(u.json) : {}; const n = used.day === day ? used.n : 0;
   if (n >= COACH_PER_DAY) return err(429, "rate_limited", `That's ${COACH_PER_DAY} questions today. The coach is back tomorrow.`);
   const b = await req.json().catch(() => ({}));
-  const msgs = (Array.isArray(b.messages) ? b.messages : []).filter((m) => m && ["user", "assistant"].includes(m.role)).map((m) => ({ role: m.role, content: String(m.content || "").slice(0, 12000) })).slice(-10);
+  const msgs = (Array.isArray(b.messages) ? b.messages : []).filter((m) => m && ["user", "assistant"].includes(m.role)).map((m) => ({ role: m.role, content: String(m.content || "").slice(0, 30000) })).slice(-12);
   if (!msgs.length) return err(400, "bad_request", "No question.");
-  while (msgs.reduce((x, m) => x + m.content.length, 0) > 24000 && msgs.length > 2) msgs.splice(1, 2);
+  while (msgs.reduce((x, m) => x + m.content.length, 0) > 60000 && msgs.length > 2) msgs.splice(1, 2);
   await env.DB.prepare("INSERT INTO app_state (user_id, key, json, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, key) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at").bind(user.id, key, JSON.stringify({ day, n: n + 1 }), now()).run();
-  const sys = { role: "system", content: "You are a concise, evidence-based endurance coach. Plain text only, no markdown. Never invent numbers that aren't in the data." };
-  let out;
-  try { out = await env.AI.run(COACH_MODEL, { messages: [sys, ...msgs], max_tokens: 450, temperature: 0.4 }); }
-  catch (e) { await logFault(env, user.id, "coach", "ai_failed", String(e.message || e)); out = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", { messages: [sys, ...msgs], max_tokens: 450, temperature: 0.4 }); }
-  const text = String(out?.response || "").trim();
+  let text = "";
+  if (env.ANTHROPIC_API_KEY) {
+    try {
+      const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model: env.COACH_MODEL || "claude-sonnet-5-5", max_tokens: 800, system: [{ type: "text", text: COACH_SPEC, cache_control: { type: "ephemeral" } }], messages: msgs }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) text = (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("").trim();
+      else await logFault(env, user.id, "coach", `claude_${r.status}`, String(j?.error?.message || "").slice(0, 300));
+    } catch (e) { await logFault(env, user.id, "coach", "claude_failed", String(e.message || e)); }
+  }
+  if (!text && env.AI) {
+    try { const out = await env.AI.run(COACH_FALLBACK, { messages: [{ role: "system", content: COACH_SPEC }, ...msgs], max_tokens: 600, temperature: 0.3 }); text = String(out?.response || "").trim(); }
+    catch (e) { await logFault(env, user.id, "coach", "ai_failed", String(e.message || e)); }
+  }
   if (!text) return err(502, "empty", "The coach didn't answer. Try again.");
   return json({ text });
 }
