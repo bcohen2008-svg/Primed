@@ -461,7 +461,7 @@ export default {
         for (const u of users) {
           const tok = await garminAccess(env, u).catch(() => null); if (!tok) { res[u.id] = "no token"; continue; }
           const body = {}, codes = {};
-          for (const type of ["sleeps", "hrv", "dailies", "activities", "activityDetails", "stressDetails", "respiration", "pulseOx", "userMetrics"]) {
+          await Promise.all(["sleeps", "hrv", "dailies", "activities", "activityDetails", "stressDetails", "respiration", "pulseOx", "userMetrics"].map(async (type) => {
             codes[type] = [];
             for (let stop = end; stop > end - hours * 3600; stop -= 86400) {
               const start = Math.max(end - hours * 3600, stop - 86400);
@@ -469,9 +469,8 @@ export default {
               codes[type].push(r ? r.status : "err");
               if (r && r.ok) { const items = await r.json().catch(() => []); if (Array.isArray(items) && items.length) (body[type] ||= []).push(...items.map((it) => ({ userId: u.garmin_user_id, ...it }))); }
               else if (r) codes[type].push((await r.text()).slice(0, 120));
-              await pause(700);
             }
-          }
+          }));
           const n = Object.values(body).reduce((a, x) => a + x.length, 0);
           if (n) await garminPush(new Request("https://internal/", { method: "POST", body: JSON.stringify(body) }), env, env.PUSH_KEY);
           res[u.id] = { items: n, codes };
