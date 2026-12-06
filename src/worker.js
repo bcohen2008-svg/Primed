@@ -490,6 +490,14 @@ export default {
         if (!to) return json({ hasKey: !!env.RESEND_API_KEY, keyPrefix: env.RESEND_API_KEY ? String(env.RESEND_API_KEY).slice(0, 3) : null });
         try { return json(await sendEmail(env, { to, ...welcomeEmail(null) })); } catch (x) { return json({ ok: false, threw: String(x && x.message || x) }); }
       }
+      if (p === "/api/admin/coachtest") { // /api/admin/coachtest?key=ADMIN_KEY : is the Claude key working?
+        if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
+        if (!env.ANTHROPIC_API_KEY) return json({ hasKey: false });
+        const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+          body: JSON.stringify({ model: env.COACH_MODEL || "claude-sonnet-5-5", max_tokens: 60, system: COACH_SPEC, messages: [{ role: "user", content: "In one sentence: what does an Effort of 72 mean in Greenlit, and is it Garmin's training load?" }] }) });
+        const j = await r.json().catch(() => ({}));
+        return json({ hasKey: true, status: r.status, model: j.model || null, answer: (j.content || []).map((c) => c.text || "").join(""), error: j.error?.message || null });
+      }
       if (p === "/api/admin/ping") { // /api/admin/ping?key=ADMIN_KEY : test the owner's warning notification
         if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
         return json(await pingOwner(env, "⚠️ Greenlit: no Garmin data", "Test warning: this is what you'll get if Garmin stops sending data for 4 hours."));
