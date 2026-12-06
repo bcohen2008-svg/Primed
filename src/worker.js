@@ -583,6 +583,12 @@ export default {
           if (!already) await logFault(env, u.id, "monitor", "no_garmin_data", u.last ? `No Garmin data for ${Math.round((now() - u.last) / 3600e3)} h` : "Connected 36 h+ ago but Garmin has never sent data. Check the push endpoints in Garmin's API configuration tool.");
         }
       }
+      // Nothing from Garmin for anyone in 4 h = the webhook address is broken (happened once when workers.dev got switched off)
+      const g = await env.DB.prepare("SELECT MAX(received_at) AS last FROM garmin_data").first();
+      if (g && g.last && g.last < now() - 4 * 3600e3) {
+        const seen = await env.DB.prepare("SELECT 1 FROM faults WHERE code = 'garmin_silent' AND at > ?").bind(now() - 12 * 3600e3).first();
+        if (!seen) await logFault(env, null, "monitor", "garmin_silent", `No Garmin data from any user for ${Math.round((now() - g.last) / 3600e3)} h. Check the Garmin push endpoints and that the workers.dev address is enabled.`);
+      }
       const exp = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE refresh_expires IS NOT NULL AND refresh_expires < ?").bind(now() + 3 * 864e5).first();
       if (exp && exp.n) await logFault(env, null, "monitor", "garmin_refresh_expiring", `${exp.n} user(s) need to reconnect Garmin within 3 days`);
     } catch (e) { await logFault(env, null, "monitor", "monitor_failed", String(e.message || e)); }
