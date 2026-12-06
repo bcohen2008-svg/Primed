@@ -456,6 +456,7 @@ export default {
       if (p === "/api/admin/repull") { // /api/admin/repull?key=ADMIN_KEY&hours=24 : re-fetch recent uploads (by upload time) after missed pushes
         if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
         const hours = Math.min(48, +url.searchParams.get("hours") || 24), end = Math.floor(now() / 1000), res = {};
+        const job = (async () => {
         const users = (await env.DB.prepare("SELECT * FROM users").all()).results || [];
         for (const u of users) {
           const tok = await garminAccess(env, u).catch(() => null); if (!tok) { res[u.id] = "no token"; continue; }
@@ -475,7 +476,10 @@ export default {
           if (n) await garminPush(new Request("https://internal/", { method: "POST", body: JSON.stringify(body) }), env, env.PUSH_KEY);
           res[u.id] = { items: n, codes };
         }
-        return json(res);
+        await env.DB.prepare("INSERT INTO app_state (user_id, key, json, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, key) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at").bind("admin", "_repull", JSON.stringify(res), now()).run();
+        })().catch((e) => logFault(env, null, "repull", "repull_error", String(e.message || e)));
+        ctx.waitUntil(job);
+        return json({ started: true });
       }
       if (p === "/api/admin/backfill") { // /api/admin/backfill?key=ADMIN_KEY&user=<id>&days=60  (or user=all)
         if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
