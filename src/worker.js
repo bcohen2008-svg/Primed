@@ -241,6 +241,11 @@ async function pingUser(env, uid, msg, day) {
   }
   return { devices: subs.length, sent, errors };
 }
+// Push a warning straight to the owner's phone(s).
+async function pingOwner(env, title, body) {
+  const o = env.OWNER_GARMIN_ID ? await env.DB.prepare("SELECT id FROM users WHERE garmin_user_id = ?").bind(env.OWNER_GARMIN_ID).first() : null;
+  return o ? pingUser(env, o.id, { title, body, url: "/#today" }) : { devices: 0, sent: 0, errors: ["no owner"] };
+}
 async function morningPings(env, slept) {
   for (const [uid, day] of slept) {
     if (day < addDays(ymd(now()), -1)) continue; // an old night re-sent by Garmin: no ping
@@ -453,6 +458,10 @@ export default {
         if (!to) return json({ hasKey: !!env.RESEND_API_KEY, keyPrefix: env.RESEND_API_KEY ? String(env.RESEND_API_KEY).slice(0, 3) : null });
         try { return json(await sendEmail(env, { to, ...welcomeEmail(null) })); } catch (x) { return json({ ok: false, threw: String(x && x.message || x) }); }
       }
+      if (p === "/api/admin/ping") { // /api/admin/ping?key=ADMIN_KEY : test the owner's warning notification
+        if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
+        return json(await pingOwner(env, "⚠️ Greenlit: no Garmin data", "Test warning: this is what you'll get if Garmin stops sending data for 4 hours."));
+      }
       if (p === "/api/admin/repull") { // /api/admin/repull?key=ADMIN_KEY&hours=24 : re-fetch recent uploads (by upload time) after missed pushes
         if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
         const hours = Math.min(48, +url.searchParams.get("hours") || 24), end = Math.floor(now() / 1000), res = {};
@@ -587,7 +596,7 @@ export default {
       const g = await env.DB.prepare("SELECT MAX(received_at) AS last FROM garmin_data").first();
       if (g && g.last && g.last < now() - 4 * 3600e3) {
         const seen = await env.DB.prepare("SELECT 1 FROM faults WHERE code = 'garmin_silent' AND at > ?").bind(now() - 12 * 3600e3).first();
-        if (!seen) await logFault(env, null, "monitor", "garmin_silent", `No Garmin data from any user for ${Math.round((now() - g.last) / 3600e3)} h. Check the Garmin push endpoints and that the workers.dev address is enabled.`);
+        if (!seen) { const h = Math.round((now() - g.last) / 3600e3); await logFault(env, null, "monitor", "garmin_silent", `No Garmin data from any user for ${h} h. Check the Garmin push endpoints and that the workers.dev address is enabled.`); await pingOwner(env, "⚠️ Greenlit: no Garmin data", `Nothing has arrived from Garmin for ${h} hours. Check the push endpoints.`).catch(() => {}); }
       }
       const exp = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE refresh_expires IS NOT NULL AND refresh_expires < ?").bind(now() + 3 * 864e5).first();
       if (exp && exp.n) await logFault(env, null, "monitor", "garmin_refresh_expiring", `${exp.n} user(s) need to reconnect Garmin within 3 days`);
