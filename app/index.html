@@ -1152,6 +1152,14 @@ function renderPlan(r){
 // and get the same verdict as a synced workout. Average intensity per type (as a fraction of threshold) sets the load.
 const MP_TYPES=[["Rest",-1],["Recovery",0],["Endurance",1],["Tempo",2],["Threshold",3],["VO2 / intervals",4],["Strength",5]],MP_IF=[.5,.65,.75,.8,.82,.6],MP_MIN=[45,60,90,120,180,240];
 let MPDRAFT=null;
+// Main sets: the hard part of a session decides its effort much more than total time.
+const MP_WIF={2:.86,3:.98,4:1.12},MP_SETS={2:[[1,60],[2,30],[3,20],[2,20]],3:[[2,20],[3,15],[4,10],[5,8],[3,12]],4:[[5,4],[6,3],[4,5],[8,2],[20,.5]]};
+const setTxt=st=>st?`${st.reps}×${st.len<1?Math.round(st.len*60)+" s":st.len+" min"}${st.len<1?" on/off":""}`:"";
+function mpA(m){const secs=m.min*60;if(m.cls===5)return{cls:1,secs,tss:secs*.36/36,known:true,strain:strainOf(1.8*m.min+30)};
+  let tss;if(m.set&&MP_WIF[m.cls]){const work=Math.min(secs,m.set.reps*m.set.len*60*(m.set.len<1?1:1)),rest=secs-work;tss=(work*MP_WIF[m.cls]**2+rest*.65**2)/36}
+  else tss=secs*MP_IF[m.cls]**2/36;
+  return{cls:m.cls,secs,tss,known:true,strain:strainOf(2*tss+30)}}
+const mpName=m=>MP_TYPES.find(t=>t[1]===m.cls)[0]+(m.set?` · ${setTxt(m.set)}`:m.cls>=2&&m.cls<=4?" · steady":"");
 const mpList=()=>{const v=MANPLAN[today];return v==null?[]:Array.isArray(v)?v:[v]};
 function renderManPlan(r){const b=$("planBody"),card=$("planCard"),L=mpList();
   // today's real sessions (15+ min), in order: the 1st planned session is done once the 1st activity exists, and so on
@@ -1160,9 +1168,9 @@ function renderManPlan(r){const b=$("planBody"),card=$("planCard"),L=mpList();
   if(L.length&&!MPDRAFT){const left=Math.max(0,(r.noInt?BANDS[0].t:BANDS[r.band].t)[1]-r.todayStrain);
     b.innerHTML=L.map((m,i)=>{
       if(m.cls<0)return`<div class="wk"><b>Rest day</b></div><div class="verdict" style="color:var(--g)">Enjoy it</div><div class="instead">${esc(r.band===2&&!r.noInt?"You're recovered enough to train, but a planned rest day is part of the plan. Easy walking or mobility is fine.":"Good call: recovery is what makes the hard days work.")}</div>`;
-      const name=MP_TYPES.find(t=>t[1]===m.cls)[0],act=(m.cls===5?qS:qC).shift();   // strength matches strength, the rest match rides/runs
+      const name=mpName(m),act=(m.cls===5?qS:qC).shift();   // strength matches strength, the rest match rides/runs
       if(act)return`<div class="wk"><b>${esc(name)}</b><span class="up">Done ✓</span></div><div class="small mute">${esc(act.activity_name||act.name||"Session")} · ${hm(act.min*60)} · effort ${Math.round(act.strain)}</div>`;
-      const secs=m.min*60,IF=MP_IF[m.cls],tss=secs*IF*IF/36,str=m.cls===5,a={cls:str?1:m.cls,secs,tss,known:true,strain:str?strainOf(1.8*m.min+30):strainOf(2*tss+30)};
+      const secs=m.min*60,str=m.cls===5,a=mpA(m);
       // a later session is judged on what's left of today's effort target
       let v=str?(ILL==="body"?{k:"no",t:"Not today",x:"You have fever or body symptoms: rest."}:r.noInt||r.band===0?{k:"mod",t:"Keep it light",x:"Low readiness: mobility or light weights only, no heavy sets or failure."}:{k:"go",t:"Good to go",x:r.band===2?"Green day: a full strength session fits.":"Steady day: do it, but stop 2–3 reps short of failure."}):verdict(r,a,null);if(done.length&&a.strain>left+5)v={k:left<5?"no":"mod",t:left<5?"Skip it":"Go, but shorter",x:left<5?`You've already used today's effort target (${Math.round(r.todayStrain)}). Skip this one or make it a 20–30 min easy spin.`:`About ${Math.round(left)} effort left today. Do ${hm(Math.max(1200,Math.min(secs,capSecs({...a,tss:a.secs*.42/36},Math.max(20,left)))))} easy instead of ${hm(secs)}.`};
       card.classList.add(v.k);
@@ -1176,17 +1184,23 @@ function renderManPlan(r){const b=$("planBody"),card=$("planCard"),L=mpList();
   const d=MPDRAFT||(MPDRAFT={cls:null,min:90});
   b.innerHTML=`<div class="small mute" style="margin-bottom:8px">What's planned today? Greenlit will tell you whether to do it as planned, shorten it or swap it.</div>
     <div class="seg3" id="mpType">${MP_TYPES.map(([n,c])=>`<button type="button" data-c="${c}" aria-pressed="${d.cls===c}">${n}</button>`).join("")}</div>
-    ${d.cls!=null&&d.cls>=0?`<div class="small mute" style="margin:10px 0 6px">How long?</div><div class="seg3" id="mpMin">${MP_MIN.map(x=>`<button type="button" data-m="${x}" aria-pressed="${d.min===x}">${hm(x*60)}</button>`).join("")}</div>`:""}
+    ${d.cls!=null&&d.cls>=0?`<div class="small mute" style="margin:10px 0 6px">How long in total (warm-up and cool-down included)?</div><div class="seg3" id="mpMin">${MP_MIN.map(x=>`<button type="button" data-m="${x}" aria-pressed="${d.min===x}">${hm(x*60)}</button>`).join("")}</div>`:""}
+    ${MP_SETS[d.cls]?`<div class="small mute" style="margin:12px 0 6px">Main set</div><div class="seg3" id="mpSet"><button type="button" data-s="" aria-pressed="${!d.set}">Steady, whole ride</button>${MP_SETS[d.cls].map(([n,l])=>{const st={reps:n,len:l};return`<button type="button" data-s="${n}x${l}" aria-pressed="${!!d.set&&d.set.reps===n&&d.set.len===l}">${setTxt(st)}</button>`}).join("")}</div>
+      <div class="small mute" style="margin:10px 0 6px">Or your own</div><div style="display:flex;gap:8px;align-items:center"><select id="mpReps" aria-label="Intervals">${[1,2,3,4,5,6,7,8,10,12,15,20,30].map(x=>`<option value="${x}" ${d.set&&d.set.reps===x?"selected":""}>${x}</option>`).join("")}</select><span>×</span><select id="mpLen" aria-label="Interval length">${[[.25,"15 s"],[.5,"30 s"],[1,"1 min"],[2,"2 min"],[3,"3 min"],[4,"4 min"],[5,"5 min"],[6,"6 min"],[8,"8 min"],[10,"10 min"],[12,"12 min"],[15,"15 min"],[20,"20 min"],[30,"30 min"],[40,"40 min"],[60,"60 min"]].map(([v,t])=>`<option value="${v}" ${d.set&&d.set.len===v?"selected":""}>${t}</option>`).join("")}</select><button type="button" id="mpOwn" style="width:auto;min-height:40px;padding:0 14px">Use</button></div>
+      ${d.set&&d.set.reps*d.set.len>d.min?`<div class="small" style="color:var(--y);margin-top:6px">That's ${Math.round(d.set.reps*d.set.len)} min of work: pick a longer total.</div>`:""}
+      <div class="small mute" style="margin-top:8px">Estimate: ~${Math.round(mpA({cls:d.cls,min:d.min||90,set:d.set}).strain)} effort. Your real effort from heart rate replaces it once you've trained.</div>`:""}
     <button type="button" class="primary" id="mpSave" style="margin-top:12px" ${d.cls==null?"disabled":""}>${d.add?"Add workout":"Check it"}</button>${L.length?`<button type="button" id="mpCancel" style="width:100%;margin-top:8px;border:none;background:none;color:var(--mute)">Cancel</button>`:""}${L.length&&!d.add?'<button type="button" id="mpClear" style="width:100%;margin-top:4px;border:none;background:none;color:var(--mute)">Nothing planned</button>':""}`}
 async function saveManPlan(){if(DEMO)return;const keep=addD(today,-14);Object.keys(MANPLAN).forEach(k=>{if(k<keep)delete MANPLAN[k]});LS.set("manplan",MANPLAN);const d=udoc("manplan");if(d)try{await d.set({p:MANPLAN})}catch(e){logErr("save_manplan",e)}}
 document.addEventListener("click",e=>{const t=e.target;if(!t.closest||!t.closest("#planBody"))return;
-  const ty=t.closest("#mpType button"),mn=t.closest("#mpMin button");
-  if(t.closest(".mpEdit")){const L=mpList(),last=L[L.length-1]||{};MPDRAFT={cls:last.cls,min:last.min||90,edit:L.length-1};renderPlan(R);return}
+  const ty=t.closest("#mpType button"),mn=t.closest("#mpMin button"),se=t.closest("#mpSet button");
+  if(se&&MPDRAFT){const v=se.dataset.s;MPDRAFT.set=v?{reps:+v.split("x")[0],len:+v.split("x")[1]}:null;renderPlan(R);return}
+  if(t.id==="mpOwn"&&MPDRAFT){MPDRAFT.set={reps:+$("mpReps").value,len:+$("mpLen").value};renderPlan(R);return}
+  if(t.closest(".mpEdit")){const L=mpList(),last=L[L.length-1]||{};MPDRAFT={cls:last.cls,min:last.min||90,set:last.set||null,edit:L.length-1};renderPlan(R);return}
   if(t.closest(".mpAdd")){MPDRAFT={cls:null,min:60,add:true};renderPlan(R);return}
   if(t.id==="mpCancel"){MPDRAFT=null;renderPlan(R);return}
-  if(ty){MPDRAFT=MPDRAFT||{min:90};MPDRAFT.cls=+ty.dataset.c;renderPlan(R);return}
+  if(ty){MPDRAFT=MPDRAFT||{min:90};MPDRAFT.cls=+ty.dataset.c;if(!MP_SETS[MPDRAFT.cls])MPDRAFT.set=null;renderPlan(R);return}
   if(mn){MPDRAFT.min=+mn.dataset.m;renderPlan(R);return}
-  if(t.id==="mpSave"&&MPDRAFT&&MPDRAFT.cls!=null){const L=mpList().slice(),it={cls:MPDRAFT.cls,min:MPDRAFT.min||90};
+  if(t.id==="mpSave"&&MPDRAFT&&MPDRAFT.cls!=null){const L=mpList().slice(),it={cls:MPDRAFT.cls,min:Math.max(MPDRAFT.min||90,MPDRAFT.set?Math.ceil(MPDRAFT.set.reps*MPDRAFT.set.len/15)*15:0)};if(MPDRAFT.set&&MP_SETS[it.cls])it.set=MPDRAFT.set;
     if(MPDRAFT.add)L.push(it);else if(MPDRAFT.edit!=null&&MPDRAFT.edit>=0)L[MPDRAFT.edit]=it;else L.splice(0,L.length,it);
     MANPLAN[today]=L;MPDRAFT=null;saveManPlan();renderPlan(R);return}
   if(t.id==="mpClear"){delete MANPLAN[today];MPDRAFT=null;saveManPlan();renderPlan(R)}});
@@ -1517,7 +1531,7 @@ function coachCtx(){const r=R;if(!r)return null;const B=BANDS[r.band],rd=v=>v==n
     lastNight:(()=>{const L=r.last||{},m=v=>v==null?null:Math.round(v/60),t=ms=>ms?new Date(ms).toTimeString().slice(0,5):null;return{date:L.date,bed:t(L.sleep_start),wake:t(L.sleep_end),asleepH:rd((L.sleep_seconds||0)/3600),deepMin:m(L.deep_sleep_seconds),remMin:m(L.rem_sleep_seconds),lightMin:m(L.light_sleep_seconds),awakeMin:m(L.awake_seconds),garminSleepScore:L.sleep_score??null,hrvMs:L.avg_overnight_hrv??r.hrv,restingHr:L.resting_heart_rate_bpm??r.rhr}})(),
     hrvVsBaselinePct:r.hrv&&r.hrvBase?Math.round((r.hrv/r.hrvBase-1)*100):null,restingHrVsBaselineBpm:r.rhr!=null&&r.rM!=null?rd(r.rhr-r.rM):null,
     lastNightTags:TAGS[r.last.date]||{},napsToday:(typeof napList==="function"?napList(today):[]).map(n=>({minutes:Math.round(n.min||n.minutes||0),start:n.start||null,source:n.src})),
-    plannedByHandToday:(MANPLAN[today]||[]).map(m=>({type:(MP_TYPES.find(x=>x[1]===m.cls)||["?"])[0],minutes:m.min})),
+    plannedByHandToday:mpList().map(m=>({type:(MP_TYPES.find(x=>x[1]===m.cls)||["?"])[0],totalMinutes:m.min,mainSet:m.set?setTxt(m.set):(m.cls>=2&&m.cls<=4?"steady whole session":null),estimatedEffort:m.cls>=0?Math.round(mpA(m).strain):null})),
     last7daysTotals:(()=>{const w=r.acts.filter(a=>a.day>addD(today,-7));return{sessions:w.length,hours:rd(w.reduce((x,a)=>x+a.min,0)/60)}})(),
     recentSessions:acts,planned:Pl,vo2max:{cycling:rd(V.ride),running:rd(V.run)},primedAge:ag?rd(ag.age):null,recentSessionRatings:L}}
 function chatPaint(){
