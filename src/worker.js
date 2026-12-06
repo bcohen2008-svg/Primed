@@ -293,7 +293,7 @@ async function coach(req, env, user) {
   if (env.ANTHROPIC_API_KEY) {
     try {
       const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({ model: env.COACH_MODEL || "claude-sonnet-5-5", max_tokens: 800, system: [{ type: "text", text: COACH_SPEC, cache_control: { type: "ephemeral" } }], messages: msgs }) });
+        body: JSON.stringify({ model: env.COACH_MODEL || "claude-sonnet-5-5", max_tokens: 2500, system: [{ type: "text", text: COACH_SPEC, cache_control: { type: "ephemeral" } }], messages: msgs }) });
       const j = await r.json().catch(() => ({}));
       if (r.ok) text = (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("").trim();
       else await logFault(env, user.id, "coach", `claude_${r.status}`, String(j?.error?.message || "").slice(0, 300));
