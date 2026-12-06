@@ -309,9 +309,9 @@ async function coach(req, env, user) {
 
 /* ------------------------------------------------------------------ workout description -> structured plan (Claude) */
 const PLAN_SPEC = `Turn an athlete's description of today's planned workout (cyclist or runner, any language, possibly dictated by voice and messy) into JSON. Reply with JSON only, no prose, no code fences.
-Schema: {"workouts":[{"type":"recovery"|"endurance"|"tempo"|"threshold"|"vo2"|"strength"|"rest","title":"short title in the athlete's language, max 40 chars","totalMinutes":number,"segments":[{"minutes":number,"zone":"z1"|"z2"|"tempo"|"sweetspot"|"threshold"|"vo2"|"anaerobic"}]}],"note":"only if something was unclear, one short sentence in the athlete's language, else empty"}
+Schema: {"workouts":[{"type":"recovery"|"endurance"|"tempo"|"threshold"|"vo2"|"strength"|"rest","title":"short title in the athlete's language, max 40 chars","totalMinutes":number,"segments":[ {"minutes":number,"zone":"z1"|"z2"|"tempo"|"sweetspot"|"threshold"|"vo2"|"anaerobic"} OR {"repeat":number,"segments":[...same, may nest once...]} ]}],"note":"only if something was unclear, one short sentence in the athlete's language, else empty"}
 Rules:
-- Expand repeats: "4x8 min at threshold with 4 min easy" = 4 segments of 8 threshold + 4 segments of 4 z1 (drop the last rest if the description implies it).
+- Use repeat blocks instead of writing intervals out: "4x8 min threshold, 4 min easy" = {"repeat":4,"segments":[{"minutes":8,"zone":"threshold"},{"minutes":4,"zone":"z1"}]}. "3 sets of 5x30/30, 5 min between sets" = {"repeat":3,"segments":[{"repeat":5,"segments":[{"minutes":0.5,"zone":"vo2"},{"minutes":0.5,"zone":"z1"}]},{"minutes":5,"zone":"z1"}]}. Keep the JSON compact.
 - Fill warm-up and cool-down as z2 (or z1 if they say easy) so segments add up to totalMinutes. If no total is given, use the sum plus 15 min warm-up and 10 min cool-down.
 - 30/30s, 40/20s etc.: work part = vo2 (or anaerobic if 30 s or less at "all out"/sprints), rest part z1.
 - Zones by %FTP or effort: z1 <55%, z2 56-75%, tempo 76-87%, sweetspot 88-94%, threshold 95-105%, vo2 106-120%, anaerobic >120% or sprints. RPE/HR words map the same way.
@@ -328,14 +328,15 @@ async function parsePlan(req, env, user) {
   if (n >= COACH_PER_DAY) return err(429, "rate_limited", "That's enough AI requests for today. Use the buttons instead.");
   await env.DB.prepare("INSERT INTO app_state (user_id, key, json, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, key) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at").bind(user.id, key, JSON.stringify({ day, n: n + 1 }), now()).run();
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: env.COACH_MODEL || "claude-sonnet-5-5", max_tokens: 3000, system: PLAN_SPEC, messages: [{ role: "user", content: `FTP: ${b.ftp || "unknown"} W. Sport: ${b.sport || "unknown"}.\nWorkout: ${text}` }] }) }).catch(() => null);
+    body: JSON.stringify({ model: env.PLAN_MODEL || "claude-haiku-5-5", max_tokens: 3000, system: PLAN_SPEC, messages: [{ role: "user", content: `FTP: ${b.ftp || "unknown"} W. Sport: ${b.sport || "unknown"}.\nWorkout: ${text}` }] }) }).catch(() => null);
   const j = r ? await r.json().catch(() => ({})) : {};
   if (!r || !r.ok) { await logFault(env, user.id, "plan", `claude_${r ? r.status : "net"}`, String(j?.error?.message || "").slice(0, 300)); return err(502, "ai_failed", "Couldn't read that. Try again or use the buttons."); }
   const out = (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("").replace(/^```(json)?|```$/g, "").trim();
   let plan; try { plan = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1)); } catch { await logFault(env, user.id, "plan", "bad_json", `${j.stop_reason} ${JSON.stringify(j.usage || {})} ${out.slice(0, 200)}`); return err(502, "ai_failed", "Couldn't read that. Try rephrasing."); }
   const Z = ["z1", "z2", "tempo", "sweetspot", "threshold", "vo2", "anaerobic"], T = ["rest", "recovery", "endurance", "tempo", "threshold", "vo2", "strength"];
   const ws = (Array.isArray(plan.workouts) ? plan.workouts : []).slice(0, 3).filter((w) => T.includes(w.type)).map((w) => {
-    const segs = (Array.isArray(w.segments) ? w.segments : []).filter((g) => Z.includes(g.zone) && +g.minutes > 0).slice(0, 200).map((g) => ({ m: Math.min(600, +g.minutes), z: g.zone }));
+    const flat = (arr, d) => (Array.isArray(arr) ? arr : []).flatMap((g) => g && g.repeat && d < 3 ? Array.from({ length: Math.min(50, +g.repeat || 1) }, () => flat(g.segments, d + 1)).flat() : [g]);
+    const segs = flat(w.segments, 0).filter((g) => g && Z.includes(g.zone) && +g.minutes > 0).slice(0, 400).map((g) => ({ m: Math.min(600, +g.minutes), z: g.zone }));
     const tot = Math.round(Math.min(600, +w.totalMinutes || segs.reduce((a, g) => a + g.m, 0)));
     return { type: w.type, title: String(w.title || "").slice(0, 40), min: tot, segs };
   });
