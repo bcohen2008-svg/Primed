@@ -453,6 +453,30 @@ export default {
         if (!to) return json({ hasKey: !!env.RESEND_API_KEY, keyPrefix: env.RESEND_API_KEY ? String(env.RESEND_API_KEY).slice(0, 3) : null });
         try { return json(await sendEmail(env, { to, ...welcomeEmail(null) })); } catch (x) { return json({ ok: false, threw: String(x && x.message || x) }); }
       }
+      if (p === "/api/admin/repull") { // /api/admin/repull?key=ADMIN_KEY&hours=24 : re-fetch recent uploads (by upload time) after missed pushes
+        if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
+        const hours = Math.min(48, +url.searchParams.get("hours") || 24), end = Math.floor(now() / 1000), res = {};
+        const users = (await env.DB.prepare("SELECT * FROM users").all()).results || [];
+        for (const u of users) {
+          const tok = await garminAccess(env, u).catch(() => null); if (!tok) { res[u.id] = "no token"; continue; }
+          const body = {}, codes = {};
+          for (const type of ["sleeps", "hrv", "dailies", "activities", "activityDetails", "stressDetails", "respiration", "pulseOx", "userMetrics"]) {
+            codes[type] = [];
+            for (let stop = end; stop > end - hours * 3600; stop -= 86400) {
+              const start = Math.max(end - hours * 3600, stop - 86400);
+              const r = await fetch(`${GARMIN_API}/wellness-api/rest/${type}?uploadStartTimeInSeconds=${start}&uploadEndTimeInSeconds=${stop}`, { headers: { authorization: `Bearer ${tok}` } }).catch(() => null);
+              codes[type].push(r ? r.status : "err");
+              if (r && r.ok) { const items = await r.json().catch(() => []); if (Array.isArray(items) && items.length) (body[type] ||= []).push(...items.map((it) => ({ userId: u.garmin_user_id, ...it }))); }
+              else if (r) codes[type].push((await r.text()).slice(0, 120));
+              await pause(700);
+            }
+          }
+          const n = Object.values(body).reduce((a, x) => a + x.length, 0);
+          if (n) await garminPush(new Request("https://internal/", { method: "POST", body: JSON.stringify(body) }), env, env.PUSH_KEY);
+          res[u.id] = { items: n, codes };
+        }
+        return json(res);
+      }
       if (p === "/api/admin/backfill") { // /api/admin/backfill?key=ADMIN_KEY&user=<id>&days=60  (or user=all)
         if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
         const who = url.searchParams.get("user"), days = Math.min(365, +url.searchParams.get("days") || 60);
