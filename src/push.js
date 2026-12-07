@@ -42,7 +42,7 @@ export async function sendPush(env, sub, msg, contact) {
   const sig = b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, te.encode(h + "." + c)));
   const body = await encrypt(sub, JSON.stringify(msg));
   const r = await fetch(sub.endpoint, { method: "POST", body, headers: {
-    authorization: `vapid t=${h}.${c}.${sig}, k=${v.pub}`, "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: "21600", urgency: "normal" } });
+    authorization: `vapid t=${h}.${c}.${sig}, k=${v.pub}`, "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: "21600", urgency: "high" } });
   if (r.status === 404 || r.status === 410) return "gone";
   return r.ok ? "ok" : `http_${r.status}: ${(await r.text().catch(() => "")).slice(0, 200)}`;
 }
