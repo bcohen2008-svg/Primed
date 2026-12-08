@@ -540,6 +540,7 @@ export default {
       }
       if (p === "/api/admin/ping") { // /api/admin/ping?key=ADMIN_KEY : test the owner's warning notification
         if (!env.ADMIN_KEY || url.searchParams.get("key") !== env.ADMIN_KEY) return err(404, "not_found", "Not found");
+        if (url.searchParams.get("morning")) return json(await pingUser(env, OWNER_ID, { title: "Your Greenlit score is ready", body: "Open it and do the 10-second morning check to make today's call more accurate.", url: "/#today" }));
         return json(await pingOwner(env, "⚠️ Greenlit: no Garmin data", "Test warning: this is what you'll get if Garmin stops sending data for 4 hours."));
       }
       if (p === "/api/admin/repull") { // /api/admin/repull?key=ADMIN_KEY&hours=24 : re-fetch recent uploads (by upload time) after missed pushes
