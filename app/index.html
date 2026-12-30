@@ -1179,13 +1179,15 @@ function mpA(m){const secs=m.min*60;
 const mpName=m=>m.title?m.title:mpTypeName(m)+(m.set?` · ${setTxt(m.set)}`:m.cls>=2&&m.cls<=4?" · steady":"");
 const mpList=()=>{const v=MANPLAN[today];return v==null?[]:Array.isArray(v)?v:[v]};
 function renderManPlan(r){const b=$("planBody"),card=$("planCard"),L=mpList();
-  // today's real sessions (15+ min), in order: the 1st planned session is done once the 1st activity exists, and so on
+  // today's real sessions (15+ min), in order: each planned session is done once an activity of its own kind exists
   const done=(r.acts||[]).filter(a=>a.day===today&&a.min>=15).sort((x,y)=>x.st-y.st);
   const isStr=a=>/strength|weight/i.test(a.type||""),qS=done.filter(isStr),qC=done.filter(a=>!isStr(a));
+  // a planned run is only ticked off by a run and a ride by a ride; other cardio (neither) counts if there's no match
+  const takeC=sp=>{const own=sp==="run"?isRun:isRide;let i=qC.findIndex(a=>own(a.type));if(i<0)i=qC.findIndex(a=>!isRun(a.type)&&!isRide(a.type));return i<0?undefined:qC.splice(i,1)[0]};
   if(L.length&&!MPDRAFT){const left=Math.max(0,(r.noInt?BANDS[0].t:BANDS[r.band].t)[1]-r.todayStrain);
     b.innerHTML=L.map((m,i)=>{
       if(m.cls<0)return`<div class="wk"><b>Rest day</b></div><div class="verdict" style="color:var(--g)">Enjoy it</div><div class="instead">${esc(r.band===2&&!r.noInt?"You're recovered enough to train, but a planned rest day is part of the plan. Easy walking or mobility is fine.":"Good call: recovery is what makes the hard days work.")}</div>`;
-      const name=mpName(m),act=(m.cls===5?qS:qC).shift();   // strength matches strength, the rest match rides/runs
+      const name=mpName(m),act=m.cls===5?qS.shift():takeC(mpSp(m));   // strength matches strength, runs match runs, rides match rides
       if(act)return`<div class="wk"><b>${esc(name)}</b><span class="up">Done ✓</span></div><div class="small mute">${esc(act.activity_name||act.name||"Session")} · ${hm(act.min*60)} · effort ${Math.round(act.strain)}</div>`;
       const secs=m.min*60,str=m.cls===5,a={...mpA(m),sp:str?null:mpSp(m)};
       // a later session is judged on what's left of today's effort target

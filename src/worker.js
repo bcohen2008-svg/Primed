@@ -309,13 +309,14 @@ async function coach(req, env, user) {
 
 /* ------------------------------------------------------------------ workout description -> structured plan (Claude) */
 const PLAN_SPEC = `Turn an athlete's description of today's planned workout (cyclist or runner, any language, possibly dictated by voice and messy) into JSON. Reply with JSON only, no prose, no code fences.
-Schema: {"workouts":[{"type":"recovery"|"endurance"|"tempo"|"threshold"|"vo2"|"strength"|"rest","title":"short title in the athlete's language, max 40 chars","totalMinutes":number,"segments":[ {"minutes":number,"zone":"z1"|"z2"|"tempo"|"sweetspot"|"threshold"|"vo2"|"anaerobic"} OR {"repeat":number,"segments":[...same, may nest once...]} ]}],"note":"only if something was unclear, one short sentence in the athlete's language, else empty"}
+Schema: {"workouts":[{"type":"recovery"|"endurance"|"tempo"|"threshold"|"vo2"|"strength"|"rest","sport":"ride"|"run"|null,"title":"short title in the athlete's language, max 40 chars","totalMinutes":number,"segments":[ {"minutes":number,"zone":"z1"|"z2"|"tempo"|"sweetspot"|"threshold"|"vo2"|"anaerobic"} OR {"repeat":number,"segments":[...same, may nest once...]} ]}],"note":"only if something was unclear, one short sentence in the athlete's language, else empty"}
 Rules:
 - Use repeat blocks instead of writing intervals out: "4x8 min threshold, 4 min easy" = {"repeat":4,"segments":[{"minutes":8,"zone":"threshold"},{"minutes":4,"zone":"z1"}]}. "3 sets of 5x30/30, 5 min between sets" = {"repeat":3,"segments":[{"repeat":5,"segments":[{"minutes":0.5,"zone":"vo2"},{"minutes":0.5,"zone":"z1"}]},{"minutes":5,"zone":"z1"}]}. Keep the JSON compact.
 - Fill warm-up and cool-down as z2 (or z1 if they say easy) so segments add up to totalMinutes. If no total is given, use the sum plus 15 min warm-up and 10 min cool-down.
 - 30/30s, 40/20s etc.: work part = vo2 (or anaerobic if 30 s or less at "all out"/sprints), rest part z1.
 - Zones by %FTP or effort: z1 <55%, z2 56-75%, tempo 76-87%, sweetspot 88-94%, threshold 95-105%, vo2 106-120%, anaerobic >120% or sprints. RPE/HR words map the same way.
 - "type" is the hardest zone with meaningful time (sweetspot counts as threshold; anaerobic as vo2). Gym/weights = strength with one segment of z1 for its length.
+- "sport" is set per workout: "run" for running/jogging, "ride" for cycling, null for strength and rest. If the athlete doesn't say, use the Sport given with the workout; if that is "both" or unknown, judge from the wording (pace per km = run, watts/FTP = ride), else null.
 - Two separate sessions (e.g. morning ride + evening gym) = two workouts.
 - Never invent intervals the athlete didn't describe. If it's impossible to understand, return {"workouts":[],"note":"..."}.`;
 async function parsePlan(req, env, user) {
@@ -338,7 +339,7 @@ async function parsePlan(req, env, user) {
     const flat = (arr, d) => (Array.isArray(arr) ? arr : []).flatMap((g) => g && g.repeat && d < 3 ? Array.from({ length: Math.min(50, +g.repeat || 1) }, () => flat(g.segments, d + 1)).flat() : [g]);
     const segs = flat(w.segments, 0).filter((g) => g && Z.includes(g.zone) && +g.minutes > 0).slice(0, 400).map((g) => ({ m: Math.min(600, +g.minutes), z: g.zone }));
     const tot = Math.round(Math.min(600, +w.totalMinutes || segs.reduce((a, g) => a + g.m, 0)));
-    return { type: w.type, title: String(w.title || "").slice(0, 40), min: tot, segs };
+    return { type: w.type, sport: w.sport === "run" || w.sport === "ride" ? w.sport : null, title: String(w.title || "").slice(0, 40), min: tot, segs };
   });
   return json({ workouts: ws, note: String(plan.note || "").slice(0, 200) });
 }
