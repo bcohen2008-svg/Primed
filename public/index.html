@@ -566,7 +566,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 </nav>
 
 <script>
-window.PRIMED_BUILD="98ca40edc0";
+window.PRIMED_BUILD="be46581c31";
 // Web shim: lets the same Greenlit app run on its own site. Inside Claude, window.claude already exists and this does nothing.
 (function () {
   if (window.claude) return;
@@ -1029,7 +1029,7 @@ const BANDS=[{c:"var(--r)",call:"Easy spin or day off"},{c:"var(--y)",call:"Stea
 function setBands(){const L=LVL[P.lvl]||LVL.comp;BANDS[0].call=P.sport==="run"?"Easy run or day off":P.sport==="ride"?"Easy spin or day off":"Easy session or day off";BANDS[0].t=[0,L[0]];BANDS[0].tt=`under ${L[0]}`;BANDS[1].t=[L[0],L[1]];BANDS[1].tt=`${L[0]}–${L[1]}`;BANDS[2].t=[L[1],L[2]];BANDS[2].tt=`${L[1]}–${L[2]}`}
 setBands();
 function verdict(r,a,nextA){
-  const C=CLS[a.cls].toLowerCase();
+  const C=CLS[a.cls].toLowerCase(),run=a.sp?a.sp==="run":P.sport==="run",z2=run?"Z2 run":"Z2 ride";
   if(ILL==="body")return{k:"no",t:"Not today",x:"You have fever or body symptoms. Rest completely and skip this session."};
   if(ILL==="neck")return a.cls===0&&a.secs<=3600?{k:"go",t:"OK, keep it easy",x:"Light cold: this easy session is fine. Stay in Z1."}:{k:"no",t:"Change it",x:`Light cold: swap to an easy Z1 session, 60 min max, instead of this ${C} one.`};
   const top=(r.noInt?BANDS[0].t:BANDS[r.band].t)[1];
@@ -1038,10 +1038,10 @@ function verdict(r,a,nextA){
   // Within 3 points of a colour line the score is a judgement call, not a verdict: no hard "no", decide from the warm-up.
   const sc=Math.round(r.score),nearUp=(r.band===1&&sc>=64)||(r.band===0&&sc>=31),nearDn=r.band===2&&sc<=69;
   if(r.band===0){if(a.cls===0)return{k:"go",t:"Good to go",x:"Easy day, and this is an easy session. Keep it in Z1."};
-    if(nearUp&&a.cls===1)return{k:"mod",t:"Borderline: short Z2 is OK",x:`You're ${34-sc} point${34-sc>1?"s":""} from a steady day. An easy Z2 ride of up to ${hm(Math.min(a.secs,3600))} is fine if the warm-up feels normal. Otherwise keep it Z1.`};
+    if(nearUp&&a.cls===1)return{k:"mod",t:"Borderline: short Z2 is OK",x:`You're ${34-sc} point${34-sc>1?"s":""} from a steady day. An easy ${z2} of up to ${hm(Math.min(a.secs,3600))} is fine if the warm-up feels normal. Otherwise keep it Z1.`};
     return{k:"no",t:"Not today",x:`Easy day. Swap to an easy Z1 session of 45–60 min, or take the day off.${swap}`}}
   if(r.band===1){
-    if(nearUp&&a.cls>=2)return{k:"mod",t:"Borderline: your call",x:`You're ${67-sc} point${67-sc>1?"s":""} from green, which is within the margin of error. Do the warm-up: if your legs and heart rate respond normally, do the session but drop the last interval. If it feels heavy, ride Z2 instead.`};
+    if(nearUp&&a.cls>=2)return{k:"mod",t:"Borderline: your call",x:`You're ${67-sc} point${67-sc>1?"s":""} from green, which is within the margin of error. Do the warm-up: if your legs and heart rate respond normally, do the session but drop the last interval. If it feels heavy, ${run?"run easy (Z2)":"ride Z2"} instead.`};
     if(a.cls>=3)return{k:"no",t:"Swap it",x:`Steady day: skip the ${C} work. Go Z2 for ${hm(Math.min(a.secs,5400))} instead.${swap}`};
     if(a.cls===2)return{k:"mod",t:"Do a shorter version",x:"Steady day: do the session but cut the intervals by a third, and stop if it feels heavy in the warm-up."};
     if(a.strain>top+5)return{k:"mod",t:"Go, but shorter",x:`This plan is about ${Math.round(a.strain)} effort; today's target is ${top} max. Do ${hm(capSecs(a,top))} instead of ${hm(a.secs)}.`};
@@ -1292,6 +1292,14 @@ function renderPlan(r){
 // and get the same verdict as a synced workout. Average intensity per type (as a fraction of threshold) sets the load.
 const MP_TYPES=[["Rest",-1],["Recovery",0],["Endurance",1],["Tempo",2],["Threshold",3],["VO2 / intervals",4],["Strength",5]],MP_IF=[.5,.65,.75,.8,.82,.6],MP_MIN=[45,60,90,120,180,240];
 let MPDRAFT=null;
+// Sport per session: with "Both" in Profile you first pick ride or run, then a type and length that fit that sport.
+// Rest and strength aren't a ride or a run, so they stay outside the sport choice.
+const MP_SP=()=>P.sport==="run"||P.sport==="ride"?P.sport:null;   // null = both, ask
+const MP_LBL={ride:{0:"Recovery spin",1:"Endurance (Z2)",2:"Tempo / sweet spot",3:"Threshold",4:"VO2 / intervals"},run:{0:"Recovery jog",1:"Easy / long run",2:"Tempo run",3:"Threshold run",4:"Intervals (VO2)"}};
+const MP_MINS={ride:MP_MIN,run:[20,30,45,60,90,120]},MP_DEF={ride:90,run:45};
+const mpSp=m=>m.sp||MP_SP()||"ride";
+const mpTypeName=m=>m.cls>=0&&m.cls<=4?MP_LBL[mpSp(m)][m.cls]:MP_TYPES.find(t=>t[1]===m.cls)[0];
+const guessSp=t=>/\b(run|runs|running|jog|jogging|strides|track|parkrun|marathon|km\/h pace|\/km)\b/i.test(t||"")&&!/\b(ride|bike|cycling|spin|watts?|ftp|trainer|zwift)\b/i.test(t||"")?"run":/\b(ride|bike|cycling|spin|watts?|ftp|trainer|zwift)\b/i.test(t||"")?"ride":null;
 // Main sets: the hard part of a session decides its effort much more than total time.
 const MP_WIF={2:.86,3:.98,4:1.12},MP_SETS={2:[[1,60],[2,30],[3,20],[2,20]],3:[[2,20],[3,15],[4,10],[5,8],[3,12]],4:[[5,4],[6,3],[4,5],[8,2],[20,.5]]};
 const setTxt=st=>st?`${st.reps}×${st.len<1?Math.round(st.len*60)+" s":st.len+" min"}${st.len<1?" on/off":""}`:"";
@@ -1302,7 +1310,7 @@ function mpA(m){const secs=m.min*60;
   let tss;if(m.set&&MP_WIF[m.cls]){const work=Math.min(secs,m.set.reps*m.set.len*60*(m.set.len<1?1:1)),rest=secs-work;tss=(work*MP_WIF[m.cls]**2+rest*.65**2)/36}
   else tss=secs*MP_IF[m.cls]**2/36;
   return{cls:m.cls,secs,tss,known:true,strain:strainOf(2*tss+30)}}
-const mpName=m=>m.title?m.title:MP_TYPES.find(t=>t[1]===m.cls)[0]+(m.set?` · ${setTxt(m.set)}`:m.cls>=2&&m.cls<=4?" · steady":"");
+const mpName=m=>m.title?m.title:mpTypeName(m)+(m.set?` · ${setTxt(m.set)}`:m.cls>=2&&m.cls<=4?" · steady":"");
 const mpList=()=>{const v=MANPLAN[today];return v==null?[]:Array.isArray(v)?v:[v]};
 function renderManPlan(r){const b=$("planBody"),card=$("planCard"),L=mpList();
   // today's real sessions (15+ min), in order: the 1st planned session is done once the 1st activity exists, and so on
@@ -1313,24 +1321,26 @@ function renderManPlan(r){const b=$("planBody"),card=$("planCard"),L=mpList();
       if(m.cls<0)return`<div class="wk"><b>Rest day</b></div><div class="verdict" style="color:var(--g)">Enjoy it</div><div class="instead">${esc(r.band===2&&!r.noInt?"You're recovered enough to train, but a planned rest day is part of the plan. Easy walking or mobility is fine.":"Good call: recovery is what makes the hard days work.")}</div>`;
       const name=mpName(m),act=(m.cls===5?qS:qC).shift();   // strength matches strength, the rest match rides/runs
       if(act)return`<div class="wk"><b>${esc(name)}</b><span class="up">Done ✓</span></div><div class="small mute">${esc(act.activity_name||act.name||"Session")} · ${hm(act.min*60)} · effort ${Math.round(act.strain)}</div>`;
-      const secs=m.min*60,str=m.cls===5,a=mpA(m);
+      const secs=m.min*60,str=m.cls===5,a={...mpA(m),sp:str?null:mpSp(m)};
       // a later session is judged on what's left of today's effort target
-      let v=str?(ILL==="body"?{k:"no",t:"Not today",x:"You have fever or body symptoms: rest."}:r.noInt||r.band===0?{k:"mod",t:"Keep it light",x:"Low readiness: mobility or light weights only, no heavy sets or failure."}:{k:"go",t:"Good to go",x:r.band===2?"Green day: a full strength session fits.":"Steady day: do it, but stop 2–3 reps short of failure."}):verdict(r,a,null);if(done.length&&a.strain>left+5)v={k:left<5?"no":"mod",t:left<5?"Skip it":"Go, but shorter",x:left<5?`You've already used today's effort target (${Math.round(r.todayStrain)}). Skip this one or make it a 20–30 min easy spin.`:`About ${Math.round(left)} effort left today. Do ${hm(Math.max(1200,Math.min(secs,capSecs({...a,tss:a.secs*.42/36},Math.max(20,left)))))} easy instead of ${hm(secs)}.`};
+      let v=str?(ILL==="body"?{k:"no",t:"Not today",x:"You have fever or body symptoms: rest."}:r.noInt||r.band===0?{k:"mod",t:"Keep it light",x:"Low readiness: mobility or light weights only, no heavy sets or failure."}:{k:"go",t:"Good to go",x:r.band===2?"Green day: a full strength session fits.":"Steady day: do it, but stop 2–3 reps short of failure."}):verdict(r,a,null);if(done.length&&a.strain>left+5)v={k:left<5?"no":"mod",t:left<5?"Skip it":"Go, but shorter",x:left<5?`You've already used today's effort target (${Math.round(r.todayStrain)}). Skip this one or make it a 20–30 min easy ${a.sp==="run"?"jog":"spin"}.`:`About ${Math.round(left)} effort left today. Do ${hm(Math.max(1200,Math.min(secs,capSecs({...a,tss:a.secs*.42/36},Math.max(20,left)))))} easy instead of ${hm(secs)}.`};
       card.classList.add(v.k);
-      return`<div class="wk"><b>${esc(name)}</b><span class="small mute">${hm(secs)} · ~${Math.round(a.strain)} effort</span></div><div class="verdict" style="color:${v.k==="go"?"var(--g)":v.k==="mod"?"var(--y)":"var(--r)"}">${esc(v.t)}</div><div class="instead">${esc(v.x)}</div>`}).join('<div style="height:1px;background:var(--line);margin:12px 0"></div>')
+      return`<div class="wk"><b>${esc(name)}</b><span class="small mute">${a.sp&&!MP_SP()?(a.sp==="run"?"Run · ":"Ride · "):""}${hm(secs)} · ~${Math.round(a.strain)} effort</span></div><div class="verdict" style="color:${v.k==="go"?"var(--g)":v.k==="mod"?"var(--y)":"var(--r)"}">${esc(v.t)}</div><div class="instead">${esc(v.x)}</div>`}).join('<div style="height:1px;background:var(--line);margin:12px 0"></div>')
       +`<div class="btnrow" style="margin-top:10px;gap:8px"><button type="button" class="mpEdit" style="width:auto;min-height:36px;padding:0 14px">Change</button><button type="button" class="mpAdd" style="width:auto;min-height:36px;padding:0 14px">+ Add another workout</button></div>`;return}
   const m=null;
   if(m&&!MPDRAFT){
     if(m.cls<0){b.innerHTML=`<div class="wk"><b>Rest day</b></div><div class="verdict" style="color:var(--g)">Enjoy it</div><div class="instead">${esc(r.band===2&&!r.noInt?"You're recovered enough to train, but a planned rest day is part of the plan. Easy walking or mobility is fine.":"Good call: recovery is what makes the hard days work.")}</div><button type="button" class="mpEdit" style="width:auto;margin-top:10px;min-height:36px;padding:0 14px">Change</button>`;return}
     const secs=m.min*60,IF=MP_IF[m.cls],tss=secs*IF*IF/36,a={cls:m.cls,secs,tss,known:true,strain:strainOf(2*tss+30)},v=verdict(r,a,null);card.classList.add(v.k);
     b.innerHTML=`<div class="wk"><b>${esc(MP_TYPES.find(t=>t[1]===m.cls)[0])}</b><span class="small mute">${hm(secs)} · ~${Math.round(a.strain)} effort</span></div><div class="verdict" style="color:${v.k==="go"?"var(--g)":v.k==="mod"?"var(--y)":"var(--r)"}">${esc(v.t)}</div><div class="instead">${esc(v.x)}</div><button type="button" class="mpEdit" style="width:auto;margin-top:10px;min-height:36px;padding:0 14px">Change</button>`;return}
-  const d=MPDRAFT||(MPDRAFT={cls:null,min:90});
+  const d=MPDRAFT||(MPDRAFT={cls:null,min:MP_DEF[MP_SP()||"ride"]});if(MP_SP())d.sp=MP_SP();
   b.innerHTML=`<div class="small mute" style="margin-bottom:8px">What's planned today? Greenlit will tell you whether to do it as planned, shorten it or swap it.</div>
     ${d.ai?`<div style="margin-bottom:12px"><textarea id="mpDesc" rows="3" placeholder="Describe it, e.g. 2h ride: 15 min warm-up, 3×(5×1 min at 120% / 1 min easy), 4×8 min threshold, rest Z2. Tap the mic on your keyboard to say it." style="width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card2,transparent);color:inherit;resize:vertical">${esc(d.desc||"")}</textarea>
       <button type="button" id="mpParse" style="width:100%;margin-top:6px;min-height:40px">${d.busy?"Reading…":"✨ Add from description"}</button>${d.note?`<div class="small" style="margin-top:6px;color:var(--y)">${esc(d.note)}</div>`:""}
       <div class="small mute" style="text-align:center;margin:10px 0 2px">or pick it</div></div>`:""}
-    <div class="seg3" id="mpType">${MP_TYPES.map(([n,c])=>`<button type="button" data-c="${c}" aria-pressed="${d.cls===c}">${n}</button>`).join("")}</div>
-    ${d.cls!=null&&d.cls>=0?`<div class="small mute" style="margin:10px 0 6px">How long in total (warm-up and cool-down included)?</div><div class="seg3" id="mpMin">${MP_MIN.map(x=>`<button type="button" data-m="${x}" aria-pressed="${d.min===x}">${hm(x*60)}</button>`).join("")}</div>`:""}
+    ${MP_SP()?"":`<div class="seg3" id="mpSp" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:10px"><button type="button" data-p="ride" aria-pressed="${d.sp==="ride"}">🚴 Ride</button><button type="button" data-p="run" aria-pressed="${d.sp==="run"}">🏃 Run</button></div>`}
+    <div class="seg3" id="mpType">${MP_TYPES.filter(([,c])=>c<0||c>4||d.sp).map(([n,c])=>`<button type="button" data-c="${c}" aria-pressed="${d.cls===c}">${c>=0&&c<=4?MP_LBL[d.sp][c]:n}</button>`).join("")}</div>
+    ${d.sp?"":`<div class="small mute" style="margin-top:6px">Pick ride or run to see training sessions.</div>`}
+    ${d.cls!=null&&d.cls>=0&&d.cls<=4||d.cls===5?`<div class="small mute" style="margin:10px 0 6px">How long in total (warm-up and cool-down included)?</div><div class="seg3" id="mpMin">${(d.cls===5?[20,30,45,60,75,90]:MP_MINS[d.sp||"ride"]).map(x=>`<button type="button" data-m="${x}" aria-pressed="${d.min===x}">${hm(x*60)}</button>`).join("")}</div>`:""}
 
     ${d.ai?"":`<button type="button" id="mpAi" style="width:100%;margin-top:10px;border:none;background:none;color:var(--mute);text-decoration:underline">Two sessions or a complex one? Describe it instead</button>`}
     <button type="button" class="primary" id="mpSave" style="margin-top:12px" ${d.cls==null?"disabled":""}>${d.add?"Add workout":"Check it"}</button>${L.length?`<button type="button" id="mpCancel" style="width:100%;margin-top:8px;border:none;background:none;color:var(--mute)">Cancel</button>`:""}${L.length&&!d.add?'<button type="button" id="mpClear" style="width:100%;margin-top:4px;border:none;background:none;color:var(--mute)">Nothing planned</button>':""}`}
@@ -1342,19 +1352,21 @@ document.addEventListener("click",e=>{const t=e.target;if(!t.closest||!t.closest
   if(t.id==="mpParse"&&MPDRAFT&&!MPDRAFT.busy){const txt=$("mpDesc").value.trim();if(!txt)return;MPDRAFT.desc=txt;MPDRAFT.busy=true;MPDRAFT.note="";renderPlan(R);
     (async()=>{try{const f=await claude.use("planParse");if(!f)throw{message:"Connect Garmin first."};const res=await f({text:txt,ftp:P.ftp,sport:P.sport});
       const CL={rest:-1,recovery:0,endurance:1,tempo:2,threshold:3,vo2:4,strength:5};
-      const ws=(res.workouts||[]).map(w=>({cls:CL[w.type],min:w.min||60,title:w.title||null,segs:w.segs&&w.segs.length?w.segs:null,desc:txt})).filter(w=>w.cls!=null);
+      const ws=(res.workouts||[]).map(w=>({cls:CL[w.type],min:w.min||60,title:w.title||null,segs:w.segs&&w.segs.length?w.segs:null,desc:txt,sp:w.sport==="run"||w.sport==="ride"?w.sport:guessSp(w.title)||guessSp(txt)||MP_SP()||"ride"})).filter(w=>w.cls!=null);
       if(!ws.length){MPDRAFT.busy=false;MPDRAFT.note=res.note||"Couldn't understand that. Try again or pick it below.";renderPlan(R);return}
       const L=mpList().slice();if(MPDRAFT.add)L.push(...ws);else if(MPDRAFT.edit!=null&&MPDRAFT.edit>=0)L.splice(MPDRAFT.edit,1,...ws);else L.splice(0,L.length,...ws);
       MANPLAN[today]=L;MPDRAFT=null;saveManPlan();renderPlan(R);}
     catch(e){MPDRAFT.busy=false;MPDRAFT.note=(e&&e.message)||"Couldn't read that. Try again.";renderPlan(R)}})();return}
   if(se&&MPDRAFT){const v=se.dataset.s;MPDRAFT.set=v?{reps:+v.split("x")[0],len:+v.split("x")[1]}:null;renderPlan(R);return}
   if(t.id==="mpOwn"&&MPDRAFT){MPDRAFT.set={reps:+$("mpReps").value,len:+$("mpLen").value};renderPlan(R);return}
-  if(t.closest(".mpEdit")){const L=mpList(),last=L[L.length-1]||{};MPDRAFT={cls:last.cls,min:last.min||90,set:last.set||null,edit:L.length-1};renderPlan(R);return}
-  if(t.closest(".mpAdd")){MPDRAFT={cls:null,min:60,add:true};renderPlan(R);return}
+  if(t.closest(".mpEdit")){const L=mpList(),last=L[L.length-1]||{};MPDRAFT={cls:last.cls,min:last.min||90,set:last.set||null,sp:last.cls>=0&&last.cls<=4?mpSp(last):MP_SP(),edit:L.length-1};renderPlan(R);return}
+  if(t.closest(".mpAdd")){MPDRAFT={cls:null,min:60,add:true,sp:MP_SP()};renderPlan(R);return}
   if(t.id==="mpCancel"){MPDRAFT=null;renderPlan(R);return}
-  if(ty){MPDRAFT=MPDRAFT||{min:90};MPDRAFT.cls=+ty.dataset.c;if(!MP_SETS[MPDRAFT.cls])MPDRAFT.set=null;renderPlan(R);return}
+  const spb=t.closest("#mpSp button");
+  if(spb&&MPDRAFT){const sp=spb.dataset.p;if(MPDRAFT.sp!==sp){MPDRAFT.sp=sp;if(MPDRAFT.cls==null||MPDRAFT.cls>=0&&MPDRAFT.cls<=4&&!MP_MINS[sp].includes(MPDRAFT.min))MPDRAFT.min=MP_DEF[sp]}renderPlan(R);return}
+  if(ty){MPDRAFT=MPDRAFT||{min:90};MPDRAFT.cls=+ty.dataset.c;const ok=MPDRAFT.cls===5?[20,30,45,60,75,90]:MP_MINS[MPDRAFT.sp||"ride"];if(!ok.includes(MPDRAFT.min))MPDRAFT.min=MPDRAFT.cls===5?45:MP_DEF[MPDRAFT.sp||"ride"];if(!MP_SETS[MPDRAFT.cls])MPDRAFT.set=null;renderPlan(R);return}
   if(mn){MPDRAFT.min=+mn.dataset.m;renderPlan(R);return}
-  if(t.id==="mpSave"&&MPDRAFT&&MPDRAFT.cls!=null){const L=mpList().slice(),it={cls:MPDRAFT.cls,min:Math.max(MPDRAFT.min||90,MPDRAFT.set?Math.ceil(MPDRAFT.set.reps*MPDRAFT.set.len/15)*15:0)};if(MPDRAFT.set&&MP_SETS[it.cls])it.set=MPDRAFT.set;MPDRAFT.desc=null;
+  if(t.id==="mpSave"&&MPDRAFT&&MPDRAFT.cls!=null&&!(MPDRAFT.cls>=0&&MPDRAFT.cls<=4&&!MPDRAFT.sp)){const L=mpList().slice(),it={cls:MPDRAFT.cls,min:Math.max(MPDRAFT.min||90,MPDRAFT.set?Math.ceil(MPDRAFT.set.reps*MPDRAFT.set.len/15)*15:0)};if(it.cls>=0&&it.cls<=4)it.sp=MPDRAFT.sp||MP_SP()||"ride";if(MPDRAFT.set&&MP_SETS[it.cls])it.set=MPDRAFT.set;MPDRAFT.desc=null;
     if(MPDRAFT.add)L.push(it);else if(MPDRAFT.edit!=null&&MPDRAFT.edit>=0)L[MPDRAFT.edit]=it;else L.splice(0,L.length,it);
     MANPLAN[today]=L;MPDRAFT=null;saveManPlan();renderPlan(R);return}
   if(t.id==="mpClear"){delete MANPLAN[today];MPDRAFT=null;saveManPlan();renderPlan(R)}});
@@ -1685,7 +1697,7 @@ function coachCtx(){const r=R;if(!r)return null;const B=BANDS[r.band],rd=v=>v==n
     lastNight:(()=>{const L=r.last||{},m=v=>v==null?null:Math.round(v/60),t=ms=>ms?new Date(ms).toTimeString().slice(0,5):null;return{date:L.date,bed:t(L.sleep_start),wake:t(L.sleep_end),asleepH:rd((L.sleep_seconds||0)/3600),deepMin:m(L.deep_sleep_seconds),remMin:m(L.rem_sleep_seconds),lightMin:m(L.light_sleep_seconds),awakeMin:m(L.awake_seconds),garminSleepScore:L.sleep_score??null,hrvMs:L.avg_overnight_hrv??r.hrv,restingHr:L.resting_heart_rate_bpm??r.rhr}})(),
     hrvVsBaselinePct:r.hrv&&r.hrvBase?Math.round((r.hrv/r.hrvBase-1)*100):null,restingHrVsBaselineBpm:r.rhr!=null&&r.rM!=null?rd(r.rhr-r.rM):null,
     lastNightTags:TAGS[r.last.date]||{},napsToday:(typeof napList==="function"?napList(today):[]).map(n=>({minutes:Math.round(n.min||n.minutes||0),start:n.start||null,source:n.src})),
-    plannedByHandToday:mpList().map(m=>({type:(MP_TYPES.find(x=>x[1]===m.cls)||["?"])[0],totalMinutes:m.min,mainSet:m.desc||(m.set?setTxt(m.set):(m.cls>=2&&m.cls<=4?"steady whole session":null)),title:m.title||null,estimatedEffort:m.cls>=0?Math.round(mpA(m).strain):null})),
+    plannedByHandToday:mpList().map(m=>({sport:m.cls>=0&&m.cls<=4?mpSp(m):null,type:(MP_TYPES.find(x=>x[1]===m.cls)||["?"])[0],totalMinutes:m.min,mainSet:m.desc||(m.set?setTxt(m.set):(m.cls>=2&&m.cls<=4?"steady whole session":null)),title:m.title||null,estimatedEffort:m.cls>=0?Math.round(mpA(m).strain):null})),
     last7daysTotals:(()=>{const w=r.acts.filter(a=>a.day>addD(today,-7));return{sessions:w.length,hours:rd(w.reduce((x,a)=>x+a.min,0)/60)}})(),
     recentSessions:acts,planned:Pl,vo2max:{cycling:rd(V.ride),running:rd(V.run)},primedAge:ag?rd(ag.age):null,recentSessionRatings:L}}
 function chatPaint(){
